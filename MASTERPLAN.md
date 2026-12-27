@@ -19,12 +19,7 @@ majik-subscription/
 ├── .gitignore
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   ├── PROTOCOL.md
-│   └── superpowers/
-│       ├── specs/
-│       │   └── 2026-12-28-subscription-domain-design.md
-│       └── plans/
-│           └── 2026-12-28-subscription-domain.md
+│   └── PROTOCOL.md
 ├── src/
 │   ├── core/
 │   │   ├── constants/
@@ -117,8 +112,6 @@ majik-subscription/
 | src/core/utils | Bounded clone, serialization and rehydration |
 | src facades | Supported package imports; internal core paths remain private |
 | tests | Domain-focused Vitest specifications |
-| docs/superpowers/specs | Architecture/design record |
-| docs/superpowers/plans | Implementation plan and verification sequence |
 
 ## Goals
 

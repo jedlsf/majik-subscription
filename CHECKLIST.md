@@ -8,7 +8,7 @@
 - [x] Explicit ESM package entry points.
 - [x] MajikMoney and MajikSKU dependencies aligned with Majik SDK conventions.
 - [x] Draft/private factory defaults and lifecycle values.
-- [x] Actual folder structure documented in MASTERPLAN and design spec.
+- [x] Actual folder structure documented in MASTERPLAN.md.
 
 ## Billing and pricing
 
@@ -54,7 +54,7 @@
 - [x] Masterplan, checklist and roadmap.
 - [x] Installation and migration guide.
 - [x] Architecture and protocol docs.
-- [x] Superpowers design spec and implementation plan.
+- [x] Architecture decisions and implementation scope consolidated into MASTERPLAN.md and docs/ARCHITECTURE.md.
 - [x] Pull request template.
 - [ ] Run typecheck in a network-enabled checkout.
 - [ ] Run all Vitest tests in a network-enabled checkout.
