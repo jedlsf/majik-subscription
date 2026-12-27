@@ -1,4 +1,2 @@
-export * from "./majik-subscription";
-export * from "./utils";
-export * from "./enums";
-export * from "./types";
+/** Curated root package API; implementation modules stay private. */
+export * from "./majik-subscription.js";

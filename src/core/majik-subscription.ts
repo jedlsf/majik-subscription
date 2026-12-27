@@ -1,0 +1,182 @@
+import { MajikMoney } from "@thezelijah/majik-money";
+import { MajikSKU, MajikSKUValidationResult } from "@thezelijah/majik-sku/majik-sku";
+import type { MajikSKUInit, MajikSKUBaseJSON } from "@thezelijah/majik-sku/majik-sku";
+import type { MajikSubscriptionInit, MajikSubscriptionUpdate, SubscriptionMetadata, SubscriptionSettings, SubscriptionBillingTerms } from "./contracts/subscription-domain.js";
+import type { SubscriptionAttributes } from "./types/subscription-attributes.js";
+import type { SubscriptionId } from "./types/subscription-id.js";
+import type { SubscriptionType as SubscriptionTypeValue } from "./constants/subscription.js";
+import type { SubscriptionPricing, SubscriptionPriceQuote, SubscriptionPriceQuoteInput, SubscriptionPricingExtensionRegistry } from "./contracts/subscription-pricing.js";
+import type { SubscriptionCosting, SubscriptionCostEstimate, SubscriptionCostEstimateInput } from "./contracts/subscription-costing.js";
+import type { SubscriptionEntitlements } from "./contracts/subscription-entitlements.js";
+import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
+import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput } from "./contracts/subscription-finance.js";
+import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
+import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "./constants/subscription.js";
+import { assertSubscriptionId } from "./types/subscription-id.js";
+import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
+import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
+import { normalizeSubscriptionEntitlements } from "./entitlements/subscription-entitlements.js";
+import { normalizeSubscriptionCosting, estimateSubscriptionCosting } from "./costing/subscription-costing.js";
+import { normalizeSubscriptionPlanning } from "./planning/subscription-planning.js";
+import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection } from "./finance/subscription-finance.js";
+import { validateSubscription } from "./validation/subscription-validation.js";
+
+function ownData(record:object,key:string):unknown {
+  let descriptor:PropertyDescriptor|undefined;
+  try { descriptor=Object.getOwnPropertyDescriptor(record,key); }
+  catch { throw new TypeError("init."+key+" cannot be inspected safely."); }
+  if(!descriptor||!("value"in descriptor)) throw new TypeError("init."+key+" must be an own data property.");
+  return descriptor.value;
+}
+function makeBaseInit<TType extends string,TId extends string,TAttributes extends SubscriptionAttributes>(
+  init:MajikSubscriptionInit<TType,TId,TAttributes>
+):MajikSKUInit<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
+  const snapshot=cloneSubscriptionData(init,"subscription init");
+  return {
+    id:assertSubscriptionId(ownData(snapshot,"id")) as TId,
+    name:ownData(snapshot,"name") as string,
+    metadata:serializeSubscriptionData(ownData(snapshot,"metadata")) as unknown as SubscriptionMetadata<TType,TAttributes>,
+    settings:ownData(snapshot,"settings") as SubscriptionSettings,
+    ...(Object.getOwnPropertyDescriptor(snapshot,"slug")===undefined?{}:{slug:ownData(snapshot,"slug") as string}),
+    ...(Object.getOwnPropertyDescriptor(snapshot,"timestamp")===undefined?{}:{timestamp:ownData(snapshot,"timestamp") as string}),
+    ...(Object.getOwnPropertyDescriptor(snapshot,"last_update")===undefined?{}:{last_update:ownData(snapshot,"last_update") as string})
+  };
+}
+function normalizeMetadata<TType extends string,TAttributes extends SubscriptionAttributes>(value:SubscriptionMetadata<TType,TAttributes>):SubscriptionMetadata<TType,TAttributes> {
+  const snapshot=cloneSubscriptionData(value,"subscription metadata");
+  const pricing=snapshot.pricing===undefined?undefined:normalizeSubscriptionPricing(snapshot.pricing);
+  if(pricing&&(pricing.interval.unit!==snapshot.billing.interval.unit||pricing.interval.count!==snapshot.billing.interval.count)) throw new TypeError("pricing.interval must match billing.interval.");
+  return {
+    ...snapshot,
+    attributes:cloneSubscriptionData(snapshot.attributes,"metadata.attributes"),
+    billing:cloneSubscriptionData(snapshot.billing,"metadata.billing"),
+    ...(pricing===undefined?{}:{pricing}),
+    entitlements:normalizeSubscriptionEntitlements(snapshot.entitlements),
+    costing:normalizeSubscriptionCosting(snapshot.costing),
+    planning:normalizeSubscriptionPlanning(snapshot.planning)
+  };
+}
+
+/** A directly SKU-derived, independently catalogueable subscription plan. */
+export class MajikSubscription<
+  TType extends string=SubscriptionTypeValue,
+  TId extends string=SubscriptionId,
+  TAttributes extends SubscriptionAttributes=SubscriptionAttributes
+> extends MajikSKU<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
+  /** Runtime discriminator for the serialized and in-memory subscription plan. */
+  override readonly __type="MajikSubscription" as const;
+
+  /** Construct a validated plan from caller-supplied identity, metadata and settings. */
+  constructor(init:MajikSubscriptionInit<TType,TId,TAttributes>) {
+    super(makeBaseInit(init));
+    this.metadata=normalizeMetadata(cloneSubscriptionData(ownData(init,"metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
+    this.settings=cloneSubscriptionData(ownData(init,"settings"),"init.settings") as SubscriptionSettings;
+    this.assertValid();
+  }
+
+  /** Merge, normalize and validate a complete candidate before committing changes. */
+  override update(update:MajikSubscriptionUpdate<TType,TAttributes>):this {
+    const patch=cloneSubscriptionData(update,"subscription update") as Record<string,unknown>;
+    const allowed=new Set(["name","slug","metadata","settings"]);
+    for(const key of Reflect.ownKeys(patch)) if(typeof key!=="string"||!allowed.has(key)) throw new TypeError("Unsupported subscription update field "+String(key)+".");
+    if(Reflect.ownKeys(patch).length===0)return this;
+    const nextName=Object.prototype.hasOwnProperty.call(patch,"name")?patch.name:this.name;
+    if(typeof nextName!=="string"||!nextName.trim()||nextName.length>200)throw new TypeError("name must be a non-empty string within 200 characters.");
+    const nextSlug=Object.prototype.hasOwnProperty.call(patch,"slug")?patch.slug:Object.prototype.hasOwnProperty.call(patch,"name")?nextName.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"-").replace(/^-|-$/g,""):this.slug;
+    if(typeof nextSlug!=="string"||!nextSlug.trim()||nextSlug.length>200)throw new TypeError("slug must be a non-empty string within 200 characters.");
+    const metadata=normalizeMetadata(Object.prototype.hasOwnProperty.call(patch,"metadata")?mergeSubscriptionData(this.metadata,patch.metadata,"metadata"):this.metadata);
+    const settings=Object.prototype.hasOwnProperty.call(patch,"settings")?mergeSubscriptionData(this.settings,patch.settings,"settings"):this.settings;
+    const previous={name:this.name,slug:this.slug,metadata:this.metadata,settings:this.settings};
+    this.name=nextName.trim();this.slug=nextSlug.trim();this.metadata=metadata;this.settings=settings;
+    try{this.assertValid();}catch(error){this.name=previous.name;this.slug=previous.slug;this.metadata=previous.metadata;this.settings=previous.settings;throw error;}
+    this.updateTimestamp();return this;
+  }
+
+  /** Combine common MajikSKU validation with subscription-owned domain checks. */
+  override validateSelf():MajikSKUValidationResult {
+    const live=this.metadata;
+    let base:MajikSKUValidationResult;
+    try{this.metadata=serializeSubscriptionData(live) as unknown as SubscriptionMetadata<TType,TAttributes>;base=super.validateSelf();}
+    catch{base=new MajikSKUValidationResult([{code:"majik-subscription.metadata.invalid",field:"metadata",message:"Metadata contains an unsafe or unsupported data graph."}]);}
+    finally{this.metadata=live;}
+    return MajikSKUValidationResult.combine(base,validateSubscription(live,this.settings));
+  }
+
+  /** Replace custom JSON-compatible attributes through the validated update boundary. */
+  setAttributes(attributes:TAttributes):this {
+    return this.update({metadata:{attributes:cloneSubscriptionData(attributes,"attributes")} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Replace the plan's normalized modular price definition. */
+  setPricing(pricing:SubscriptionPricing):this {
+    const normalized=normalizeSubscriptionPricing(pricing);
+    if(normalized.interval.unit!==this.metadata.billing.interval.unit||normalized.interval.count!==this.metadata.billing.interval.count)throw new TypeError("pricing.interval must match billing.interval.");
+    return this.update({metadata:{pricing:normalized} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Replace billing terms and synchronize the configured pricing interval. */
+  setBilling(billing:SubscriptionBillingTerms):this {
+    const pricing=this.metadata.pricing===undefined?undefined:normalizeSubscriptionPricing({...this.metadata.pricing,interval:billing.interval});
+    return this.update({metadata:{billing,...(pricing===undefined?{}:{pricing})} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Replace feature, seat and usage entitlements. */
+  setEntitlements(entitlements:SubscriptionEntitlements):this {
+    return this.update({metadata:{entitlements:normalizeSubscriptionEntitlements(entitlements)} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Replace the fixed, per-subscriber and per-unit cost model. */
+  setCosting(costing:SubscriptionCosting):this {
+    return this.update({metadata:{costing:normalizeSubscriptionCosting(costing)} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Replace and normalize monthly subscriber forecasts. */
+  setPlanning(planning:SubscriptionPlanning):this {
+    return this.update({metadata:{planning:normalizeSubscriptionPlanning(planning)} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Calculate a fresh quote from explicit quantities and selected add-ons. */
+  getPriceQuote(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):SubscriptionPriceQuote {
+    this.assertValid();if(!this.metadata.pricing)throw new RangeError("This plan does not have configured pricing.");return quoteSubscriptionPricing(this.metadata.pricing,input,extensions);
+  }
+
+  /** Derive monthly recurring revenue for one plan configuration. */
+  getMRR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
+    const quote=this.getPriceQuote(input,extensions);return toMonthlyRecurringRevenue(quote.recurringTotal,quote.interval);
+  }
+
+  /** Derive annual recurring revenue as twelve times the monthly recurring equivalent. */
+  getARR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
+    return this.getMRR(input,extensions).multiply(12);
+  }
+
+  /** Calculate plan delivery costs from explicit subscriber and usage assumptions. */
+  getCostEstimate(input:SubscriptionCostEstimateInput={}):SubscriptionCostEstimate {
+    this.assertValid();return estimateSubscriptionCosting(this.metadata.costing,input);
+  }
+
+  /** Derive one monthly financial estimate from a stored forecast and explicit adjustments. */
+  getMonthlyProjection(period:string,input:SubscriptionMonthlyProjectionInput={}):SubscriptionMonthlyProjection {
+    this.assertValid();return calculateSubscriptionMonthlyProjection(period,getSubscriptionForecast(this.metadata.planning,period),this.metadata.pricing,this.metadata.costing,input);
+  }
+
+  /** Return the shared MajikSKU JSON projection with subscription-typed metadata. */
+  override toBaseJSON():MajikSKUBaseJSON<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
+    return super.toBaseJSON();
+  }
+
+  /** Serialize a validated plan using the versioned subscription JSON envelope. */
+  override toJSON():MajikSubscriptionJSON<TType,TId> {
+    this.assertValid();const base=this.toBaseJSON();
+    return Object.freeze(serializeSubscriptionData({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,metadata:this.metadata,settings:this.settings})) as unknown as MajikSubscriptionJSON<TType,TId>;
+  }
+
+  /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
+  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId>(input:string|MajikSubscriptionJSON<TType,TId>):MajikSubscription<TType,TId> {
+    const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
+    if(!raw||typeof raw!=="object")throw new TypeError("Subscription JSON must be an object.");
+    const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId>;
+    if(value.schemaVersion!==MAJIK_SUBSCRIPTION_SCHEMA_VERSION||value.baseSchemaVersion!==1||value.__type!=="MajikSubscription"||value.__object!=="json")throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
+    return new MajikSubscription<TType,TId>({id:assertSubscriptionId(value.id) as TId,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType>,settings:value.settings});
+  }
+}
