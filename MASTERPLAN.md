@@ -16,6 +16,7 @@ This is the exact target structure for this PR. It uses expanded file paths rath
 majik-subscription/
 ├── .github/
 │   └── PULL_REQUEST_TEMPLATE.md
+├── .gitignore
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── PROTOCOL.md

@@ -39,6 +39,7 @@ The following tree is the actual target structure for the initial architectural 
 majik-subscription/
 ├── .github/
 │   └── PULL_REQUEST_TEMPLATE.md
+├── .gitignore
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── PROTOCOL.md
