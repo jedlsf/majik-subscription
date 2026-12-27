@@ -1,0 +1,20 @@
+import type { CreateMajikSubscriptionInput, MajikSubscriptionInit, SubscriptionBillingTerms, SubscriptionMetadata, SubscriptionSettings } from "../contracts/subscription-domain.js";
+import { SubscriptionStatus, SubscriptionType, SubscriptionVisibility } from "../constants/subscription.js";
+import { assertSubscriptionId } from "../types/subscription-id.js";
+import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js";
+import { normalizeSubscriptionEntitlements } from "../entitlements/subscription-entitlements.js";
+import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
+import { normalizeSubscriptionPlanning } from "../planning/subscription-planning.js";
+import { MajikSubscription } from "../majik-subscription.js";
+/** Create a reusable subscription plan with draft/private defaults. */
+export function createMajikSubscription<TType extends string=typeof SubscriptionType[keyof typeof SubscriptionType],TId extends string=string>(value:CreateMajikSubscriptionInput<TType,TId>):MajikSubscription<TType>{
+ const input=cloneSubscriptionData(value,"subscription factory input");const id=assertSubscriptionId(input.id);if(typeof input.name!=="string"||!input.name.trim()||typeof input.category!=="string"||!input.category.trim())throw new TypeError("Subscription name and category are required.");
+ const cadence=input.billing?.interval??input.pricing?.interval??{unit:"month" as const,count:1};const billing:SubscriptionBillingTerms={interval:cadence,...(input.billing?.trialDays===undefined?{}:{trialDays:input.billing.trialDays}),...(input.billing?.cancellationNoticeDays===undefined?{}:{cancellationNoticeDays:input.billing.cancellationNoticeDays}),proration:input.billing?.proration??"none",autoRenewByDefault:input.billing?.autoRenewByDefault??true};
+ const pricing=input.pricing===undefined?undefined:normalizeSubscriptionPricing(input.pricing);if(pricing&&(pricing.interval.unit!==cadence.unit||pricing.interval.count!==cadence.count))throw new TypeError("pricing.interval must match billing.interval.");
+ const metadata:SubscriptionMetadata<TType>={category:input.category,type:(input.type??SubscriptionType.SAAS) as TType,description:{text:input.description??input.name},...(input.sku===undefined?{}:{sku:input.sku}),...(input.photos===undefined?{}:{photos:input.photos}),attributes:input.attributes??{},billing,...(pricing===undefined?{}:{pricing}),entitlements:input.entitlements===undefined?{features:[]}:normalizeSubscriptionEntitlements(input.entitlements),costing:input.costing===undefined?{currency:pricing?.currency??"PHP",components:[]}:normalizeSubscriptionCosting(input.costing),planning:input.planning===undefined?{forecasts:[]}:normalizeSubscriptionPlanning(input.planning)};
+ const settings:SubscriptionSettings={status:input.status??SubscriptionStatus.DRAFT,visibility:input.visibility??SubscriptionVisibility.PRIVATE,...(input.system===undefined?{}:{system:input.system})};
+ const init:MajikSubscriptionInit<TType>={id,name:input.name,metadata,settings,...(input.slug===undefined?{}:{slug:input.slug}),...(input.timestamp===undefined?{}:{timestamp:input.timestamp}),...(input.last_update===undefined?{}:{last_update:input.last_update})};return new MajikSubscription(init);
+}
+/** Alias for applications using the concise subscription factory name. */
+export const createSubscription=createMajikSubscription;

@@ -1,0 +1,168 @@
+# MajikSubscription Masterplan
+
+## Vision and domain boundary
+
+MajikSubscription is the reusable subscription-plan domain model in the Majik SDK family. It describes the commercial offer a business publishes and uses for catalogues, quoting, entitlements, subscriber growth assumptions, recurring-revenue analysis, cost modelling and SaaS financial scenarios.
+
+One MajikSubscription instance represents one independently catalogueable plan. It is not one customer's individual subscription agreement. A separate agreement domain may reference a plan and capture a customer's accepted terms, price snapshot, dates, billing periods, renewal and cancellation lifecycle.
+
+MajikSubscription extends MajikSKU directly. It does not extend MajikService. Recurring charges do not make a subscription a service-delivery object.
+
+## Exact repository folder structure
+
+This is the exact target structure for this PR. It uses expanded file paths rather than shorthand grouping so the documented layout can be compared directly with the repository tree.
+
+\`\`\`text
+majik-subscription/
+├── .github/
+│   └── PULL_REQUEST_TEMPLATE.md
+├── .gitignore
+├── docs/
+│   ├── ARCHITECTURE.md
+│   └── PROTOCOL.md
+├── src/
+│   ├── core/
+│   │   ├── constants/
+│   │   │   └── subscription.ts
+│   │   ├── contracts/
+│   │   │   ├── subscription-costing.ts
+│   │   │   ├── subscription-domain.ts
+│   │   │   ├── subscription-entitlements.ts
+│   │   │   ├── subscription-finance.ts
+│   │   │   ├── subscription-planning.ts
+│   │   │   ├── subscription-pricing.ts
+│   │   │   └── subscription-serialization.ts
+│   │   ├── costing/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-costing.ts
+│   │   ├── entitlements/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-entitlements.ts
+│   │   ├── factory/
+│   │   │   ├── index.ts
+│   │   │   └── create-majik-subscription.ts
+│   │   ├── finance/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-finance.ts
+│   │   ├── planning/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-planning.ts
+│   │   ├── pricing/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-pricing.ts
+│   │   ├── serialization/
+│   │   │   └── subscription-serialization.ts
+│   │   ├── types/
+│   │   │   ├── subscription-attributes.ts
+│   │   │   └── subscription-id.ts
+│   │   ├── utils/
+│   │   │   └── subscription-data.ts
+│   │   ├── validation/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-validation.ts
+│   │   ├── index.ts
+│   │   └── majik-subscription.ts
+│   ├── enums.ts
+│   ├── index.ts
+│   ├── majik-subscription.ts
+│   ├── types.ts
+│   └── utils.ts
+├── tests/
+│   ├── domain/
+│   │   └── majik-subscription.test.ts
+│   ├── entitlements/
+│   │   └── subscription-entitlements.test.ts
+│   ├── finance/
+│   │   └── subscription-finance.test.ts
+│   └── pricing/
+│       └── subscription-pricing.test.ts
+├── API_REFERENCE.md
+├── CHECKLIST.md
+├── CONTRIBUTING.md
+├── INSTALLATION_GUIDE.md
+├── LICENSE
+├── MIGRATION_GUIDE.md
+├── MASTERPLAN.md
+├── README.md
+├── RELEASE_NOTES.md
+├── ROADMAP.md
+├── SECURITY.md
+├── package-lock.json
+├── package.json
+├── tsconfig.build.json
+├── tsconfig.json
+└── vitest.config.ts
+\`\`\`
+
+## Folder responsibilities
+
+| Path | Responsibility |
+| --- | --- |
+| src/core/constants | Lifecycle, classification, schema version and limits |
+| src/core/contracts | Billing, pricing, entitlement, costing, planning, finance and serialization contracts |
+| src/core/types | Branded plan ID and JSON-compatible custom attributes |
+| src/core/factory | Factory defaults and constructor input normalization |
+| src/core/pricing | Component normalization, tiering, add-ons and quote calculation |
+| src/core/entitlements | Feature, seat and usage allowance validation |
+| src/core/costing | Fixed and variable cost estimation |
+| src/core/planning | Monthly subscriber forecast normalization |
+| src/core/finance | Derived MRR/ARR and monthly financial estimates |
+| src/core/validation | Subscription validation composed with MajikSKU |
+| src/core/serialization | Public facade for Money-aware serialization helpers |
+| src/core/utils | Bounded clone, serialization and rehydration |
+| src facades | Supported package imports; internal core paths remain private |
+| tests | Domain-focused Vitest specifications |
+
+## Goals
+
+1. Support SaaS, memberships, digital services and recurring access offers.
+2. Combine fixed, unit, seat, account, usage, volume and graduated pricing.
+3. Support add-ons, custom pricing extensions and adjustments.
+4. Represent plan entitlements independently from price.
+5. Use MajikMoney for every monetary value and calculation.
+6. Accept monthly subscriber forecasts and derive MRR, ARR, costs, margins and profit projections.
+7. Follow MajikProduct/MajikService organization, package export and validation conventions.
+8. Keep serialized plan definitions declarative; callbacks are runtime-only.
+9. Distinguish estimates from actual finance/accounting records.
+
+## Non-goals
+
+- Customer accounts or individual subscription agreements.
+- Payment collection, retries, invoicing, refunds, dunning or webhook processing.
+- Billing event scheduling.
+- Persistence, concurrency control, distributed locks or transaction management.
+- Authentication, authorization, access enforcement or usage-event ingestion.
+- Tax determination, accounting policy or legal compliance decisions.
+- Automatic demand prediction.
+
+## Domain contracts
+
+**Identity and lifecycle.** MajikSKU owns ID, name, slug, category, SKU code, descriptions, photos, timestamps, visibility, lifecycle and restriction semantics. SubscriptionId is branded and caller-generated.
+
+**Billing terms.** The plan includes a day/week/month/year interval, optional trial, cancellation notice, proration policy and default auto-renew intent. These fields do not schedule invoices or authorize charges.
+
+**Modular pricing.** One price plan has one currency and one interval. Components include fixed, unit, usage, volume-tiered, graduated-tiered and extension kinds. Components may be recurring or one-time. Add-ons group components and define selection quantities. Adjustments are fixed or percentage discounts/surcharges. Taxes are explicit quote inputs.
+
+**Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. The consuming application enforces them.
+
+**Costing and planning.** Cost models support fixed, per-subscriber and per-unit components. Planning stores caller-supplied monthly active/new/churned subscriber forecasts and optional churn assumptions.
+
+**Finance.** MRR and ARR are derived from recurring quote components and interval. Monthly projections combine forecasts, recurring quotes, one-time revenue, costs and explicit expenses/taxes. Outputs are estimates, not ledger entries.
+
+## Approaches considered
+
+- **Direct MajikSKU extension — selected.** Reuses common catalogue identity and lifecycle without importing unrelated service-delivery behavior.
+- **Extend MajikService — rejected.** Couples a subscription plan to bookings, service availability, rental and capacity policies. A recurring price does not make a plan a service.
+- **Independent root model — rejected.** Duplicates SKU identity, lifecycle, validation and base serialization.
+
+## Implementation constraints
+
+TypeScript ESM, strict compiler settings, Vitest, MajikSKU and MajikMoney. No ID generator dependency. Public imports are facades; internal core paths remain private. Public APIs carry useful JSDoc. Input cloning is bounded and rejects accessors, unsupported prototypes and circular graphs. Updates normalize and validate the entire candidate before commit. JSON schema version is independent of npm version. Runtime extension callbacks and derived projections are excluded from plan JSON.
+
+## Protocol and compatibility
+
+The npm package redesign is a breaking 2.0.0 release. The JSON envelope owns schemaVersion 1 independently from baseSchemaVersion 1 owned by MajikSKU. Legacy 1.x snapshots require an explicit migration transform.
+
+## Initial PR deliverables
+
+MajikSKU-derived plan class and factory; modular pricing, add-ons, entitlements, costing, planning and finance; Money-aware validation and V1 serialization; public ESM facades and package configuration; focused tests; README, masterplan, checklist, roadmap, API, installation and migration guides; architecture/protocol docs, design record, execution plan and PR template.

@@ -1,0 +1,14 @@
+import { MajikMoney } from "@thezelijah/majik-money";
+import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput } from "../contracts/subscription-finance.js";
+import type { SubscriptionMonthlyForecast, SubscriptionPlanning } from "../contracts/subscription-planning.js";
+import type { SubscriptionCosting } from "../contracts/subscription-costing.js";
+import type { SubscriptionPricing } from "../contracts/subscription-pricing.js";
+import { estimateSubscriptionCosting } from "../costing/subscription-costing.js";
+import { quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
+/** Retrieve a forecast for a month or throw when no such month is configured. */
+export function getSubscriptionForecast(planning:SubscriptionPlanning,period:string):SubscriptionMonthlyForecast{const value=planning.forecasts.find(v=>v.month===period);if(!value)throw new RangeError("No subscription forecast exists for "+period+".");return value;}
+/** Derive one monthly revenue and profitability scenario from explicit assumptions. */
+export function calculateSubscriptionMonthlyProjection(period:string,forecast:SubscriptionMonthlyForecast,pricing:SubscriptionPricing|undefined,costing:SubscriptionCosting,input:SubscriptionMonthlyProjectionInput={}):SubscriptionMonthlyProjection{
+ const currency=pricing?.currency??costing.currency;if(costing.currency!==currency)throw new TypeError("Pricing and costing currencies must match.");const zero=MajikMoney.zero(currency);const quote=pricing?quoteSubscriptionPricing(pricing,{quantities:input.quantitiesPerSubscriber,addOns:input.addOnsPerSubscriber}):undefined;const active=forecast.activeSubscribers;const acquired=forecast.newSubscribers??0;const churned=forecast.churnedSubscribers??0;const mrrPerSubscriber=quote?toMonthlyRecurringRevenue(quote.recurringTotal,quote.interval):zero;const mrr=mrrPerSubscriber.multiply(active);const oneTimeRevenue=(quote?.oneTimeTotal??zero).multiply(acquired).add(input.additionalOneTimeRevenue??zero);const grossRevenue=mrr.add(oneTimeRevenue);const projectedCost=estimateSubscriptionCosting(costing,{subscribers:active}).total;const grossProfit=grossRevenue.subtract(projectedCost);const grossMargin=grossRevenue.toMinorBigInt()===0n?0:grossProfit.ratio(grossRevenue);const operatingExpenses=input.operatingExpenses??zero;const taxes=input.taxes??zero;if(operatingExpenses.currency.code!==currency||taxes.currency.code!==currency)throw new TypeError("Projection expenses and taxes must use "+currency+".");
+ return {kind:"estimate",month:period,activeSubscribers:active,newSubscribers:acquired,churnedSubscribers:churned,mrrPerSubscriber,mrr,arr:mrr.multiply(12),oneTimeRevenue,grossRevenue,projectedCost,grossProfit,grossMargin,operatingExpenses,taxes,netProfit:grossProfit.subtract(operatingExpenses).subtract(taxes)};
+}

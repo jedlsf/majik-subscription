@@ -1,56 +1,102 @@
 {
   "name": "@thezelijah/majik-subscription",
-  "version": "1.0.2",
-  "description": "Majik Subscription is a fully-featured class representing a subscription-based offering in the Majik system, designed for recurring revenue modeling, cost tracking, and subscriber capacity planning. It provides utilities for computing MRR, ARR, revenue, profit, margins, Cost of Subscription (COS), and net income on a per-period basis. Chainable setter methods make it easy to construct and update subscriptions fluently.",
-  "license": "ISC",
+  "version": "2.0.0",
+  "description": "A TypeScript subscription-plan SDK for modular recurring pricing, entitlements, costing, subscriber planning and financial modelling.",
+  "license": "Apache-2.0",
   "author": "Zelijah",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./majik-subscription": {
+      "types": "./dist/majik-subscription.d.ts",
+      "import": "./dist/majik-subscription.js",
+      "default": "./dist/majik-subscription.js"
+    },
+    "./utils": {
+      "types": "./dist/utils.d.ts",
+      "import": "./dist/utils.js",
+      "default": "./dist/utils.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./enums": {
+      "types": "./dist/enums.d.ts",
+      "import": "./dist/enums.js",
+      "default": "./dist/enums.js"
+    }
+  },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "MASTERPLAN.md",
+    "CHECKLIST.md",
+    "ROADMAP.md",
+    "API_REFERENCE.md",
+    "INSTALLATION_GUIDE.md",
+    "MIGRATION_GUIDE.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "RELEASE_NOTES.md",
+    "LICENSE",
+    "docs"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jedlsf/majik-subscription.git"
   },
-  "keywords": [
-    "majik",
-    "majik-subscription",
-    "subscription-management",
-    "subscription-finance",
-    "cost-of-subscription",
-    "COS",
-    "revenue-calculation",
-    "profit-calculation",
-    "financial-modeling",
-    "capacity-planning",
-    "resource-planning",
-    "timesheet",
-    "billing",
-    "pricing",
-    "business-tools",
-    "typescript",
-    "javascript",
-    "enterprise-tools",
-    "monetary-calculation",
-    "majik-money",
-    "subscription-analytics",
-    "forecasting"
-  ],
-  "homepage": "https://github.com/jedlsf/majik-subscription#readme",
   "bugs": {
     "url": "https://github.com/jedlsf/majik-subscription/issues"
   },
+  "homepage": "https://github.com/jedlsf/majik-subscription#readme",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/jedlsf"
+  },
+  "keywords": [
+    "majik",
+    "majik-subscription",
+    "subscription-plans",
+    "saas-pricing",
+    "recurring-revenue",
+    "seat-based-pricing",
+    "usage-based-pricing",
+    "tiered-pricing",
+    "subscription-addons",
+    "entitlements",
+    "mrr",
+    "arr",
+    "saas-finance",
+    "subscriber-forecasting",
+    "typescript",
+    "javascript",
+    "majik-sku",
+    "majik-money"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "tsc",
-    "prepublishOnly": "npm run build"
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test && npm run build",
+    "prepublishOnly": "npm run check"
   },
   "dependencies": {
-    "@thezelijah/majik-money": "^1.0.4",
-    "nanoid": "^5.1.6",
-    "typescript": "^5.9.3"
+    "@thezelijah/majik-money": "^2.2.0",
+    "@thezelijah/majik-sku": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
