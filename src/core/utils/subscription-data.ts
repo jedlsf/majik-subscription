@@ -423,7 +423,14 @@ export function readBoundedSubscriptionArrayEntries(
     throw new RangeError(
       field + " exceeds the maximum of " + maximum + " entries.",
     );
-  if (keys.length !== length + 1)
+  const hasSafeToJSON = keys.includes("toJSON");
+  if (hasSafeToJSON) {
+    const descriptor = ownDescriptor(source, "toJSON", field + ".toJSON", false);
+    if (descriptor.enumerable || descriptor.value !== undefined) {
+      throw new TypeError(field + ".toJSON is not a supported array property.");
+    }
+  }
+  if (keys.length !== length + 1 + (hasSafeToJSON ? 1 : 0))
     throw new TypeError(
       field + " must be dense and contain no extra properties.",
     );
@@ -434,7 +441,7 @@ export function readBoundedSubscriptionArrayEntries(
     );
   }
   for (const key of keys) {
-    if (key === "length") continue;
+    if (key === "length" || key === "toJSON") continue;
     if (
       typeof key !== "string" ||
       !/^(0|[1-9][0-9]*)$/.test(key) ||

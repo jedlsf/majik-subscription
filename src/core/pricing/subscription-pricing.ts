@@ -24,8 +24,12 @@ import {
   assertSubscriptionMoney,
   assertSubscriptionInterval,
 } from "../utils/subscription-validation.js";
-function object(value: unknown, field: string): Record<string, unknown> {
-  return assertSubscriptionRecord(value, field);
+function object(
+  value: unknown,
+  field: string,
+  allowedKeys?: readonly string[],
+): Record<string, unknown> {
+  return assertSubscriptionRecord(value, field, allowedKeys);
 }
 function string(value: unknown, field: string, max = 200): string {
   return assertSubscriptionString(value, field, max);

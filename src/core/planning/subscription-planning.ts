@@ -12,7 +12,6 @@ import {
 import {
   assertSubscriptionMonth,
   assertSubscriptionQuantity,
-  assertSubscriptionRecord,
 } from "../utils/subscription-validation.js";
 
 function month(value: unknown): SubscriptionMonth {
