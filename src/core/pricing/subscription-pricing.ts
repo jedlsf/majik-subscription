@@ -21,7 +21,7 @@ import {
   assertSubscriptionString,
   assertSubscriptionQuantity,
   assertSubscriptionMoney,
-  assertSubscriptionInterval
+  assertSubscriptionInterval,
 } from "../utils/subscription-validation.js";
 function object(value: unknown, field: string): Record<string, unknown> {
   return assertSubscriptionRecord(value, field);
@@ -32,7 +32,7 @@ function string(value: unknown, field: string, max = 200): string {
 function quantity(value: unknown, field: string, zero = true): number {
   return assertSubscriptionQuantity(value, field, {
     allowZero: zero,
-    minimum: zero ? 0 : 1
+    minimum: zero ? 0 : 1,
   });
 }
 function money(value: unknown, currency: string, field: string): MajikMoney {

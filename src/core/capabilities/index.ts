@@ -5,5 +5,5 @@
 export { MajikSKUCapabilityRegistry } from "@thezelijah/majik-sku/capabilities";
 export type {
   MajikSKUCapability,
-  MajikSKUCapabilityForKey
+  MajikSKUCapabilityForKey,
 } from "@thezelijah/majik-sku/capabilities";

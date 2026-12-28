@@ -9,7 +9,7 @@ import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
   assertSubscriptionMonth,
   assertSubscriptionQuantity,
-  assertSubscriptionRecord
+  assertSubscriptionRecord,
 } from "../utils/subscription-validation.js";
 
 function month(value: unknown): SubscriptionMonth {
@@ -30,14 +30,17 @@ function normalizeForecast(
 ): SubscriptionMonthlyForecast {
   const entry = assertSubscriptionRecord(
     value,
-    "planning.forecasts[" + index + "]"
+    "planning.forecasts[" + index + "]",
   ) as unknown as SubscriptionMonthlyForecast;
   const path = "planning.forecasts[" + index + "]";
   const period = month(entry.month);
   const starting =
     entry.startingSubscribers === undefined
       ? undefined
-      : subscriberCount(entry.startingSubscribers, path + ".startingSubscribers");
+      : subscriberCount(
+          entry.startingSubscribers,
+          path + ".startingSubscribers",
+        );
   const acquired =
     entry.newSubscribers === undefined
       ? 0
@@ -64,12 +67,18 @@ function normalizeForecast(
     legacyAverage !== suppliedAverage
   ) {
     throw new TypeError(
-      path + ".activeSubscribers and averageActiveSubscribers must match when both are supplied.",
+      path +
+        ".activeSubscribers and averageActiveSubscribers must match when both are supplied.",
     );
   }
-  if (starting === undefined && legacyAverage === undefined && suppliedAverage === undefined) {
+  if (
+    starting === undefined &&
+    legacyAverage === undefined &&
+    suppliedAverage === undefined
+  ) {
     throw new TypeError(
-      path + " must provide startingSubscribers or an average active subscriber count.",
+      path +
+        " must provide startingSubscribers or an average active subscriber count.",
     );
   }
 
@@ -80,9 +89,7 @@ function normalizeForecast(
       entry.expectedChurnRate < 0 ||
       entry.expectedChurnRate > 1
     ) {
-      throw new TypeError(
-        path + ".expectedChurnRate must be between 0 and 1.",
-      );
+      throw new TypeError(path + ".expectedChurnRate must be between 0 and 1.");
     }
     expectedChurnRate = entry.expectedChurnRate;
   }
@@ -95,7 +102,9 @@ function normalizeForecast(
 
   if (starting !== undefined) {
     if (churned > starting)
-      throw new RangeError(path + ".churnedSubscribers cannot exceed startingSubscribers.");
+      throw new RangeError(
+        path + ".churnedSubscribers cannot exceed startingSubscribers.",
+      );
     const ending = starting + acquired - churned;
     if (
       !Number.isSafeInteger(ending) ||
@@ -103,7 +112,8 @@ function normalizeForecast(
       ending > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
     ) {
       throw new RangeError(
-        path + " produces an ending subscriber count outside the supported range.",
+        path +
+          " produces an ending subscriber count outside the supported range.",
       );
     }
   }
@@ -113,7 +123,9 @@ function normalizeForecast(
     ...(starting === undefined ? {} : { startingSubscribers: starting }),
     newSubscribers: acquired,
     churnedSubscribers: churned,
-    ...(legacyAverage === undefined ? {} : { activeSubscribers: legacyAverage }),
+    ...(legacyAverage === undefined
+      ? {}
+      : { activeSubscribers: legacyAverage }),
     ...(suppliedAverage === undefined
       ? {}
       : { averageActiveSubscribers: suppliedAverage }),
@@ -162,12 +174,11 @@ export function calculateSubscriptionSubscriberMovement(
   const starting = normalized.startingSubscribers;
   const acquired = normalized.newSubscribers ?? 0;
   const churned = normalized.churnedSubscribers ?? 0;
-  const ending =
-    starting === undefined ? null : starting + acquired - churned;
+  const ending = starting === undefined ? null : starting + acquired - churned;
   const average =
     normalized.averageActiveSubscribers ??
     normalized.activeSubscribers ??
-    (starting === undefined ? 0 : ((starting + ending!) / 2));
+    (starting === undefined ? 0 : (starting + ending!) / 2);
   const averageBasis =
     normalized.averageActiveSubscribers !== undefined
       ? "caller-supplied"
@@ -187,7 +198,7 @@ export function calculateSubscriptionSubscriberMovement(
     subscriberGrowthRate:
       starting === undefined || starting === 0
         ? null
-        : ((ending! - starting) / starting),
+        : (ending! - starting) / starting,
     averageActiveSubscribersBasis: averageBasis,
     ...(normalized.expectedChurnRate === undefined
       ? {}
