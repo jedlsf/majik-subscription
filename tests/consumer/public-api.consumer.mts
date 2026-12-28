@@ -5,7 +5,16 @@ import {
   calculateSubscriptionRevenueRetention,
   createMajikSubscription,
 } from "@thezelijah/majik-subscription";
-import { calculateSubscriptionSubscriberMovement } from "@thezelijah/majik-subscription/utils";
+import {
+  calculateSubscriptionSubscriberMovement,
+  buildSubscriptionPayload,
+  parseSubscriptionPayload,
+  serializeSubscriptionPayload,
+  inspectSubscriptionPayload,
+  isSubscriptionPayload,
+  upgradeSubscriptionPayload,
+  migrateSubscriptionPayload,
+} from "@thezelijah/majik-subscription/utils";
 import { SubscriptionType } from "@thezelijah/majik-subscription/enums";
 import { MajikSubscription as DomainMajikSubscription } from "@thezelijah/majik-subscription/majik-subscription";
 import type {
@@ -68,6 +77,27 @@ const planMetrics: SubscriptionMetrics =
   plan.getSubscriptionMetrics("2027-01", metricsInput);
 const envelope: MajikSubscriptionJSON<string, string> = plan.toJSON();
 const monthlyRevenue: MajikMoney = plan.getMRR();
+const builtPayload = buildSubscriptionPayload({
+  id: "external-payload-plan",
+  name: "External Payload",
+  category: "SaaS",
+});
+const parsedPayload = parseSubscriptionPayload(builtPayload);
+const encodedPayload: string = serializeSubscriptionPayload(parsedPayload);
+const inspection = inspectSubscriptionPayload(encodedPayload);
+const validPayload: boolean = isSubscriptionPayload(builtPayload);
+const upgradedPayload: MajikSubscriptionJSON = upgradeSubscriptionPayload(builtPayload);
+const migratedPayload = migrateSubscriptionPayload(
+  { previousId: "external-migrated-plan", previousName: "Migrated Plan" },
+  (legacy) => {
+    const snapshot = legacy as { previousId: string; previousName: string };
+    return buildSubscriptionPayload({
+      id: snapshot.previousId,
+      name: snapshot.previousName,
+      category: "SaaS",
+    });
+  },
+);
 
 void [
   domainConstructor,

@@ -21,9 +21,9 @@
       "default": "./dist/majik-subscription.js"
     },
     "./utils": {
-      "types": "./dist/utils.d.ts",
-      "import": "./dist/utils.js",
-      "default": "./dist/utils.js"
+      "types": "./dist/core/utils/index.d.ts",
+      "import": "./dist/core/utils/index.js",
+      "default": "./dist/core/utils/index.js"
     },
     "./types": {
       "types": "./dist/types.d.ts",

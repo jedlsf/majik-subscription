@@ -96,7 +96,7 @@ try {
     "CHECKLIST.md",
     "ROADMAP.md",
     "docs/PROTOCOL.md",
-    "docs/AGREEMENTS_AND_SNAPSHOTS.md",
+    "docs/AGREEMENTS_AND_SNAPSHOTS.md",\n    "docs/UTILITIES.md",
   ]) {
     assert(
       packedFiles.has(requiredFile),
@@ -135,6 +135,10 @@ assert.equal(typeof root.MajikSubscription, "function");
 assert.equal(domain.MajikSubscription, root.MajikSubscription);
 assert.equal(typeof utils.calculateSubscriptionSubscriberMovement, "function");
 assert.equal(typeof utils.calculateSubscriptionRevenueRetention, "function");
+assert.equal(typeof utils.buildSubscriptionPayload, "function");
+assert.equal(typeof utils.parseSubscriptionPayload, "function");
+assert.equal(typeof utils.inspectSubscriptionPayload, "function");
+assert.equal(typeof utils.migrateSubscriptionPayload, "function");
 assert.equal(enums.SubscriptionType.SAAS, "saas");
 assert.equal(Object.keys(types).length, 0);
 
