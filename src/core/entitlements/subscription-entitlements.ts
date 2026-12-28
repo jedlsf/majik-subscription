@@ -270,6 +270,9 @@ export function evaluateSubscriptionUsageAllowance(
   );
   const remainingUnits = Math.max(0, allowedUnits - consumedUnits);
   const overageUnits = Math.max(0, consumedUnits - allowedUnits);
+  const maximumExceededUnits = policy.maximumUnits === undefined
+    ? 0
+    : Math.max(0, consumedUnits - policy.maximumUnits);
 
   // Old carryover expires first; only the current period's unused base allowance rolls.
   const carryoverConsumed = Math.min(consumedUnits, carryoverInUnits);
@@ -295,7 +298,8 @@ export function evaluateSubscriptionUsageAllowance(
     consumedUnits,
     remainingUnits,
     overageUnits,
-    withinLimit: overageUnits === 0,
+    maximumExceededUnits,
+    withinLimit: maximumExceededUnits === 0,
     carryoverOutUnits
   });
 }

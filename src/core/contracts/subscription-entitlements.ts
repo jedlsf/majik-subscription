@@ -90,10 +90,16 @@ export interface SubscriptionUsageAllowanceEvaluation {
   /** Carryover accepted after both the rollover and total-maximum caps. */
   readonly carryoverInUnits: number;
   readonly discardedCarryoverUnits: number;
+  /** Included quota for this period after accepted carryover. */
   readonly allowedUnits: number;
   readonly consumedUnits: number;
+  /** Unused included quota; does not include the hard-maximum headroom. */
   readonly remainingUnits: number;
+  /** Consumption above the included quota; the application chooses whether to bill or reject it. */
   readonly overageUnits: number;
+  /** Consumption above maximumUnits, or zero when no hard maximum is configured. */
+  readonly maximumExceededUnits: number;
+  /** Whether total consumption remains within the optional hard maximum. */
   readonly withinLimit: boolean;
   readonly carryoverOutUnits: number;
 }

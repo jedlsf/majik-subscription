@@ -164,9 +164,13 @@ describe("subscription entitlements", () => {
       .toMatchObject({
         allowedUnits: 100, remainingUnits: 25, overageUnits: 0, withinLimit: true, carryoverOutUnits: 0
       });
+    expect(evaluateSubscriptionUsageAllowance(entitlements, "api", { consumedUnits: 110 }))
+      .toMatchObject({
+        allowedUnits: 100, remainingUnits: 0, overageUnits: 10, maximumExceededUnits: 0, withinLimit: true
+      });
     expect(evaluateSubscriptionUsageAllowance(entitlements, "api", { consumedUnits: 125 }))
       .toMatchObject({
-        allowedUnits: 100, remainingUnits: 0, overageUnits: 25, withinLimit: false
+        allowedUnits: 100, remainingUnits: 0, overageUnits: 25, maximumExceededUnits: 5, withinLimit: false
       });
   });
 
