@@ -169,3 +169,22 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 ## Implemented phases 0–5
 
 The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics, Phase 4 subscriber planning/retention APIs and Phase 5 protocol/interoperability hardening are implemented in source. Typecheck, tests, build, npm tarball/export verification, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
+
+
+## Developer utilities
+
+Import pure helpers from `@thezelijah/majik-subscription/utils`. The utility subpath includes:
+
+| Function | Purpose |
+| --- | --- |
+| `buildSubscriptionPayload(input)` | Build a typed, validated V1 projection from factory input. |
+| `parseSubscriptionPayload(input)` | Parse a string or typed projection into a `MajikSubscription`. |
+| `serializeSubscriptionPayload(input)` | Serialize a plan or valid V1 projection to canonical JSON text. |
+| `inspectSubscriptionPayload(input)` | Return validity, plan identity, configured capability counts and validation issues without throwing. |
+| `isSubscriptionPayload(input)` | Type-agnostic boolean validation predicate. |
+| `upgradeSubscriptionPayload(input)` | Revalidate and return the canonical current V1 projection. |
+| `migrateSubscriptionPayload(input, migrator)` | Pass a detached legacy snapshot to a caller-supplied transform, then validate its V1 result. |
+
+The same entry point exports the pure pricing, entitlement, costing, planning and finance functions, the factory, ID assertion/type guard, and bounded data clone/serialization helpers. See [Developer Utilities](docs/UTILITIES.md).
+
+`upgradeSubscriptionPayload` does not guess historical schemas or silently reinterpret legacy fields. For pre-V1/legacy snapshots, provide a migration function with the precise transformation required by the application.

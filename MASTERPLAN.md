@@ -204,3 +204,12 @@ The npm package redesign is a breaking 2.0.0 release. The JSON envelope owns sch
 ## Initial PR deliverables
 
 MajikSKU-derived plan class and factory; modular pricing, add-ons, entitlements, costing, planning and finance; Money-aware validation and V1 serialization; public ESM facades and package configuration; focused tests; README, masterplan, checklist, roadmap, API, installation and migration guides; architecture/protocol docs, design record, execution plan and PR template.
+
+
+## Phase 6 — SDK simplification and developer utility surface
+
+This phase aligns the internal structure with MajikProduct and MajikService without moving or deleting the established pricing, entitlement, costing, planning or finance contracts. Repeated record/string/quantity/Money/interval validation is shared in `src/core/utils/validation.ts`; the V1 wire envelope is isolated in `src/core/protocol`; and the MajikSKU capability registry is surfaced through `src/core/capabilities`.
+
+The public `./utils` package export now resolves directly to `dist/core/utils/index`. It exposes pure domain functions, safe data transforms, the factory, and payload lifecycle helpers for building, parsing, serializing, inspecting, upgrading and explicitly migrating payloads. The migration helper deliberately requires an application-supplied transform; the SDK does not invent compatibility rules for unknown legacy schemas.
+
+No business capability, pricing rule, calculation formula, persisted field or V1 schema marker is intentionally removed or changed by this refactor. Typecheck, tests, package verification and independent review remain separately tracked in CHECKLIST.md.

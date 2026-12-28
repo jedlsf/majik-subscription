@@ -90,7 +90,14 @@ Phase 4 implementation scope is complete. Typecheck, Vitest, production build, e
 
 Phase 5 implementation scope is complete. Typecheck, Vitest, production build, npm tarball/export verification, external runtime/declaration verification and independent review remain pending in CHECKLIST.md. Run npm run check in a dependency-installed checkout; no passing verification result is implied.
 
-## Phase 6 — Separate customer agreement domain (future design)
+## Phase 6 — SDK simplification, capabilities and developer utilities — implementation complete; verification pending
+- [x] Align capability and utility barrels with MajikProduct and MajikService.
+- [x] Consolidate repeated validators and extract strict V1 protocol decoding.
+- [x] Add the public `./utils` entry point with payload build/parse/serialize/inspect/upgrade/migration helpers.
+- [x] Add utility tests, external-consumer coverage and developer documentation.
+Typecheck, Vitest, build, package export/tarball verification and independent review remain pending until executed in a dependency-installed checkout.
+
+## Phase 7 — Separate customer agreement domain (future design)
 
 Potential future scope, intentionally excluded from this plan SDK:
 - Customer-specific subscription agreement identity.

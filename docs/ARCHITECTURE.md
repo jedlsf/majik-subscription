@@ -35,7 +35,7 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | Module | Responsibility |
 | --- | --- |
 | core/majik-subscription.ts | MajikSKU subclass, update/validation, domain methods, JSON projection and parsing |
-| core/factory | Factory defaults and initialization |
+| core/capabilities | MajikSKU capability registry and public capability contracts |\n| core/factory | Factory defaults and initialization |
 | core/contracts | Billing, pricing, add-on, entitlement, costing, planning, finance and protocol types |
 | core/constants | Classification, lifecycle, schema version and bounds |
 | core/types | Branded ID and JSON-compatible custom attributes |

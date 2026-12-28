@@ -290,3 +290,29 @@ Do not import internal src/core or dist/core implementation paths.
 [Apache-2.0](LICENSE).
 
 Created and maintained by [Zelijah](https://thezelijah.world).
+
+
+## Developer utilities
+
+The curated `@thezelijah/majik-subscription/utils` subpath exposes pure domain helpers and the safe payload lifecycle API. Build a V1 payload from factory input, parse it into a live plan, inspect untrusted input without throwing, or canonicalize a supported V1 snapshot:
+
+```ts
+import {
+  buildSubscriptionPayload,
+  parseSubscriptionPayload,
+  inspectSubscriptionPayload,
+  upgradeSubscriptionPayload,
+} from "@thezelijah/majik-subscription/utils";
+
+const payload = buildSubscriptionPayload({
+  id: "team-plan",
+  name: "Team",
+  category: "SaaS",
+});
+
+const plan = parseSubscriptionPayload(payload);
+const inspection = inspectSubscriptionPayload(payload);
+const canonicalPayload = upgradeSubscriptionPayload(payload);
+```
+
+The same subpath exports pricing, entitlement, costing, planning and finance evaluators; bounded data clone/serialization helpers; and explicit migration support. See [Developer Utilities](docs/UTILITIES.md) for the full contract. Migration from historical schemas remains caller-defined: a supplied migrator must transform a detached legacy value into a valid current V1 payload.
