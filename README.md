@@ -1,8 +1,8 @@
 # MajikSubscription
 
-[![npm](https://img.shields.io/npm/v/@thezelijah/majik-subscription)](https://www.npmjs.com/package/@thezelijah/majik-subscription)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
+[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+
+![npm](https://img.shields.io/npm/v/@thezelijah/majik-subscription) ![npm downloads](https://img.shields.io/npm/dm/@thezelijah/majik-subscription) [![Socket Badge](https://badge.socket.dev/npm/package/@thezelijah/majik-subscription)](https://badge.socket.dev/npm/package/@thezelijah/majik-subscription) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
 
 **A TypeScript SDK for defining, pricing and modelling reusable subscription plans.**
 
@@ -121,13 +121,29 @@ Use these package imports instead of importing internal `src/core` or `dist/core
 
 ## Related projects
 
-- [MajikSKU](https://github.com/jedlsf/majik-sku) — shared catalogue foundation.
-- [MajikProduct](https://github.com/jedlsf/majik-product) — product catalogue and commercial modelling.
-- [MajikService](https://github.com/jedlsf/majik-service) — service delivery and service pricing.
-- [MajikMoney](https://github.com/jedlsf/majik-money) — currency-aware monetary values and arithmetic.
+- [MajikSKU](https://github.com/jedlsf/majik-sku) — strongly typed foundation for building your own product, service, subscription, and catalog models.
+- [MajikKey](https://github.com/Majikah/majik-key) — cryptographic identity and key management.
+
+
+---
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE) — free for personal and commercial use.
 
-Created and maintained by [Zelijah](https://thezelijah.world).
+---
+
+## Author and maintenance
+
+Created and maintained independently by **Zelijah**.
+
+- **GitHub**: [github.com/jedlsf](https://github.com/jedlsf)
+  
+- **Project repository**: [github.com/jedlsf/majik-subscription](https://github.com/jedlsf/majik-subscription)
+  
+- **Personal website**: [thezelijah.world](https://www.thezelijah.world)
+
+## Support
+
+- For usage questions and ordinary bug reports, use [GitHub Issues](https://github.com/jedlsf/majik-subscription/issues).
+- For security-sensitive reports, follow the [Security Policy](./SECURITY.md).
