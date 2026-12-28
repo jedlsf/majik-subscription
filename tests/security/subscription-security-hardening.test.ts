@@ -87,7 +87,7 @@ describe("MajikSubscription final security hardening", () => {
     })).toThrow(/three-character ISO currency code/i);
 
     const oversizedMoney = MajikMoney.fromMinor(
-      BigInt("9".repeat(MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters + 1)),
+      "9".repeat(MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters + 1),
       "PHP",
     );
     expect(() =>
