@@ -23,7 +23,8 @@ majik-subscription/
 │   ├── COSTING.md
 │   ├── ENTITLEMENTS.md
 │   ├── PROTOCOL.md
-│   └── SUBSCRIPTION_ECONOMICS.md
+│   ├── SUBSCRIPTION_ECONOMICS.md
+│   └── UTILITIES.md
 ├── src/
 │   ├── core/
 │   │   ├── capabilities/
@@ -125,7 +126,8 @@ majik-subscription/
 
 | Path | Responsibility |
 | --- | --- |
-| src/core/capabilities | MajikSKU capability registry and public capability contracts |\n| src/core/constants | Lifecycle, classification, schema version and limits |
+| src/core/capabilities | MajikSKU capability registry and public capability contracts |
+| src/core/constants | Lifecycle, classification, schema version and limits |
 | src/core/contracts | Billing, pricing, entitlement, costing, planning, finance and serialization contracts |
 | src/core/types | Branded plan ID and JSON-compatible custom attributes |
 | src/core/factory | Factory defaults and constructor input normalization |
@@ -135,7 +137,9 @@ majik-subscription/
 | src/core/planning | Bounded subscriber movement normalization, legacy average-only compatibility and derived churn/growth metrics |
 | src/core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, LTV and optional CAC efficiency |
 | src/core/validation | Subscription validation composed with MajikSKU |
-| src/core/protocol | Strict V1 envelope validation, Money-aware rehydration and payload decoding |\n| src/core/serialization | Serialization contracts and protocol DTO types |\n| src/core/utils | Shared validation primitives, bounded clone/serialization, payload build/parse/inspect/upgrade/migration and curated public barrel |
+| src/core/protocol | Strict V1 envelope validation, Money-aware rehydration and payload decoding |
+| src/core/serialization | Serialization contracts and protocol DTO types |
+| src/core/utils | Shared validation primitives, bounded clone/serialization, payload build/parse/inspect/upgrade/migration and curated public barrel |
 | src facades | Supported package imports; internal core paths remain private |
 | scripts/verify-package.mjs | npm tarball, public export, runtime and external declaration verification |
 | tests | Domain-focused Vitest specifications, fixed protocol fixtures and isolated public consumer type fixture |
