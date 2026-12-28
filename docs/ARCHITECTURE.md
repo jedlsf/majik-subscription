@@ -4,7 +4,7 @@
 
 MajikSubscription is a subscription-plan domain extension of MajikSKU. MajikSKU owns common catalogue identity and lifecycle. MajikMoney owns monetary representation and arithmetic.
 
-\`\`\`text
+```text
 Application
   |
   +-- MajikSubscription
@@ -20,7 +20,7 @@ Application
   |
   +-- MajikSKU
   +-- MajikMoney
-\`\`\`
+```
 
 MajikSubscription extends MajikSKU directly, not MajikService. Subscription commercial terms and service-delivery policies are distinct.
 

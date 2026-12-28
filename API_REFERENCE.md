@@ -4,10 +4,10 @@ Use public package entry points rather than importing internal core modules.
 
 ## Factory
 
-\`\`\`ts
+```ts
 createMajikSubscription(input: CreateMajikSubscriptionInput): MajikSubscription
 createSubscription(input: CreateMajikSubscriptionInput): MajikSubscription
-\`\`\`
+```
 
 The caller supplies an ID, name and category. Optional inputs include billing, pricing, entitlements, costing, planning, classification and common SKU metadata. Defaults are draft/private, monthly billing, empty features, empty costing and no forecasts. Pricing may be omitted until a plan is ready to quote. Factory generics preserve the caller-supplied ID and custom-attribute types.
 
@@ -45,7 +45,7 @@ MRR and ARR represent net recurring revenue after scoped discounts/surcharges an
 
 ## Pricing functions
 
-\`\`\`ts
+```ts
 normalizeSubscriptionPricing(value: unknown): SubscriptionPricing
 quoteSubscriptionPricing(
   pricing: SubscriptionPricing,
@@ -53,7 +53,7 @@ quoteSubscriptionPricing(
   extensions?: SubscriptionPricingExtensionRegistry
 ): SubscriptionPriceQuote
 toMonthlyRecurringRevenue(amount: MajikMoney, interval: SubscriptionBillingInterval): MajikMoney
-\`\`\`
+```
 
 Component kinds:
 - **fixed:** a flat recurring or one-time amount.

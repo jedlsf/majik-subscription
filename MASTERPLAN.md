@@ -12,7 +12,7 @@ MajikSubscription extends MajikSKU directly. It does not extend MajikService. Re
 
 This is the exact target structure for this PR. It uses expanded file paths rather than shorthand grouping so the documented layout can be compared directly with the repository tree.
 
-\`\`\`text
+```text
 majik-subscription/
 ├── .github/
 │   └── PULL_REQUEST_TEMPLATE.md
@@ -97,7 +97,7 @@ majik-subscription/
 ├── tsconfig.build.json
 ├── tsconfig.json
 └── vitest.config.ts
-\`\`\`
+```
 
 ## Folder responsibilities
 

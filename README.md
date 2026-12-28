@@ -14,15 +14,15 @@ It extends [MajikSKU](https://github.com/jedlsf/majik-sku) directly and uses [Ma
 
 ## Install
 
-\`\`\`bash
+```bash
 npm install @thezelijah/majik-subscription @thezelijah/majik-money
-\`\`\`
+```
 
 MajikSKU is installed as a dependency.
 
 ## Quick start
 
-\`\`\`ts
+```ts
 import { MajikMoney } from "@thezelijah/majik-money";
 import { createMajikSubscription, SubscriptionType } from "@thezelijah/majik-subscription";
 
@@ -89,7 +89,7 @@ console.log("One-time:", quote.oneTimeTotal.format());
 console.log("Total:", quote.total.format());
 console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
-\`\`\`
+```
 
 ## Implemented phases 0–3
 
@@ -143,7 +143,7 @@ Price components can be recurring or one-time. Add-ons contain one or more compo
 
 Plans store a serializable extension key and JSON configuration. The consuming application supplies executable callbacks at quote time:
 
-\`\`\`ts
+```ts
 import {
   quoteSubscriptionPricing,
   type SubscriptionPricingExtensionRegistry
@@ -159,7 +159,7 @@ const customQuote = quoteSubscriptionPricing(
   { quantities: { custom: 100 } },
   extensions
 );
-\`\`\`
+```
 
 Callbacks are never stored in the plan or serialized JSON.
 
@@ -169,7 +169,7 @@ Monthly recurring revenue is the net recurring quote subtotal after recurring-sc
 
 Provide subscriber forecasts and a costing model to derive monthly scenarios:
 
-\`\`\`ts
+```ts
 professional.setCosting({
   currency: "PHP",
   components: [
@@ -212,7 +212,7 @@ console.log(
   january.costOfService.format(),
   january.grossMargin
 );
-\`\`\`
+```
 
 Forecasts and financial outputs are estimates derived from caller-supplied assumptions. They are not accounting entries, actual receipts, tax computations or predictions.
 
