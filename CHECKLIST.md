@@ -46,21 +46,28 @@
 - [x] Pure feature, seat and usage evaluators are available as public functions and MajikSubscription convenience methods.
 - [x] Entitlement normalization validates aggregate definition bounds, identifiers, supported fields and quantity ranges.
 - [x] Application-owned enforcement boundaries and integration examples documented.
-- [ ] Resource-level costing categories, drivers, units and billing intervals.
-- [ ] Fixed, per-subscriber, measured-unit and tiered cost rates.
-- [ ] Direct resource attribution and auditable shared-pool allocation.
-- [ ] Cost-of-service versus operating-expense classification.
-- [ ] Monthly cost estimates consume explicit usage quantities.
+- [x] Resource-level cost categories for database, compute, storage, WAF/security, network, backup, monitoring, maintenance, support, licensing and custom resources.
+- [x] Fixed, per-subscriber, measured-unit and volume/graduated tiered cost rates.
+- [x] Explicit rate units, recurring billing intervals and one-time charges.
+- [x] Plan-total and per-subscriber measured quantity scopes without double counting.
+- [x] Direct resource attribution and auditable shared-pool allocation with explicit numerator, denominator and amount.
+- [x] Explicit incomplete state for zero-denominator shared allocations.
+- [x] Cost-of-service versus operating-expense classification.
+- [x] Direct, allocated, fixed, variable, recurring and one-time cost totals.
+- [x] Monthly cost estimates consume explicit resource quantities; missing measurements are rejected rather than treated as zero.
+- [x] Recurring/one-time/all adjustment scopes with auditable pro-rata allocation for all-scope adjustments.
+- [x] Net recurring MRR/ARR after recurring adjustments and before tax; one-time revenue and taxes remain separate.
+- [x] Recurring gross, contribution and operating profitability measures.
+- [x] Cost per subscriber and explicit-assumption break-even subscriber calculation.
 - [ ] Opening/new/churned/average-active subscriber forecast semantics.
-- [ ] Net recurring MRR/ARR after scoped adjustments.
-- [ ] Gross, contribution and operating profitability measures.
 - [ ] Logo churn, revenue churn, GRR, NRR and ARPU.
-- [ ] Assumption-based LTV, CAC payback and break-even calculations.
+- [ ] Assumption-based LTV and CAC payback/LTV:CAC calculations.
 
 ## Subscription economics design
 
 - [x] Detailed design, formulas, example resources and implementation acceptance criteria documented in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md).
-- [ ] Implement the designed costing, forecast, quote and metrics contracts before the first 2.0 release.
+- [x] Implement Phase 3 resource costing, quote adjustment scopes and recurring unit-economics contracts.
+- [ ] Implement Phase 4 subscriber forecast refinement, churn/retention and aggregate metrics.
 
 ## Validation and serialization
 
@@ -82,6 +89,8 @@
 - [x] Entitlement tests for feature decisions, fail-closed behavior, seat boundaries, usage overage, hard caps, rollover and hostile inputs.
 - [x] Domain tests for plan-level entitlement evaluator methods.
 - [x] Entitlements and usage policy integration guide.
+- [x] Resource costing tests for direct/shared allocation, intervals, units, tiered drivers, one-time charges, missing measurements and currency.
+- [x] Financial projection tests for net recurring adjustments, cost classification, incomplete allocations, profitability and break-even.
 - [x] Financial projection and Money serialization tests.
 - [x] Domain inheritance, defaults and accessor-safety tests.
 - [x] README and API reference.

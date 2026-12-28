@@ -19,8 +19,10 @@ majik-subscription/
 ├── .gitignore
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── COSTING.md
 │   ├── ENTITLEMENTS.md
-│   └── PROTOCOL.md
+│   ├── PROTOCOL.md
+│   └── SUBSCRIPTION_ECONOMICS.md
 ├── src/
 │   ├── core/
 │   │   ├── constants/
@@ -69,6 +71,8 @@ majik-subscription/
 │   ├── types.ts
 │   └── utils.ts
 ├── tests/
+│   ├── costing/
+│   │   └── subscription-costing.test.ts
 │   ├── domain/
 │   │   └── majik-subscription.test.ts
 │   ├── entitlements/
@@ -105,9 +109,9 @@ majik-subscription/
 | src/core/factory | Factory defaults and constructor input normalization |
 | src/core/pricing | Component normalization, tiering, add-ons and quote calculation |
 | src/core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
-| src/core/costing | Fixed and variable cost estimation |
+| src/core/costing | Resource category/rate normalization, recurring interval conversion, direct/shared allocation and auditable cost estimation |
 | src/core/planning | Monthly subscriber forecast normalization |
-| src/core/finance | Derived MRR/ARR and monthly financial estimates |
+| src/core/finance | Net MRR/ARR, resource profitability, cost-per-subscriber, break-even and monthly financial estimates |
 | src/core/validation | Subscription validation composed with MajikSKU |
 | src/core/serialization | Public facade for Money-aware serialization helpers |
 | src/core/utils | Bounded clone, serialization and rehydration |
@@ -146,9 +150,9 @@ majik-subscription/
 
 **Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. Pure evaluators return feature-access, seat-allocation and current-period usage decisions. Usage above the included allowance is reported separately from a configured hard maximum. Rollover is capped, consumed before the current-period base quota and never compounds prior carryover. The consuming application owns authorization, metering, period resolution, persistence and atomic enforcement; the SDK does not make stateful access decisions.
 
-**Costing and planning.** The target costing model itemizes resources with categories, explicit units and periods, fixed/per-subscriber/measured/tiered drivers, direct or shared allocation, and cost-of-service versus operating-expense treatment. Planning uses unambiguous opening/new/churned/average-active subscriber inputs and caller-supplied aggregate recurring-revenue movements.
+**Costing.** Resource costs are itemized by category, explicit unit, interval, driver, quantity scope, attribution, charge timing and financial treatment. Fixed, per-subscriber, measured-unit, tiered and shared-pool drivers are supported. Direct and allocated costs, cost of service, operating expenses, fixed/variable, recurring and one-time totals are returned separately. Estimates require measured quantities and period-specific shared-pool inputs; undefined allocations remain explicit. **Planning.** The current forecast model remains the Phase 0–2 active/new/churned representation; unambiguous starting/average/ending subscriber and retention metrics remain Phase 4 work.
 
-**Finance.** MRR and ARR use net recurring revenue after scoped recurring discounts/surcharges and before tax. Monthly projections expose resource-level costs, cost of service, operating expenses, gross/contribution/operating margins, and explicit one-time amounts. Aggregate metrics include logo/revenue churn, GRR, NRR, ARPU and assumption-based LTV. Outputs are estimates, not ledger entries.
+**Finance.** MRR and ARR use net recurring revenue after scoped adjustments and before tax. Monthly projections expose recurring gross/contribution/operating profit and margin, cost per subscriber, break-even helpers and explicit one-time amounts. Phase 4 aggregate metrics—logo/revenue churn, GRR, NRR, ARPU and assumption-based LTV—remain planned. Outputs are estimates, not ledger entries.
 
 ## Phase 0 and Phase 1 completion boundary
 
@@ -158,9 +162,13 @@ Phase 0 establishes the MajikSKU-derived catalogue domain, caller-owned identity
 
 Phase 2 supplies validated entitlement definitions and deterministic, side-effect-free evaluators for feature availability, seat allocation and per-period usage allowances. It includes capped carryover calculations and integration guidance for application-owned enforcement. It does not add customer agreements, authorization, usage-event ingestion, persistence, clocks or concurrent quota reservation. Implementation completion is tracked separately from local typecheck, test, build and external-consumer verification in CHECKLIST.md.
 
+## Phase 3 implementation boundary
+
+Phase 3 implements the detailed resource-costing model, explicit measured quantity and shared-pool inputs, interval-normalized recurring cost estimates, one-time costs, scoped quote adjustments, net recurring revenue, classified cost totals, profitability and break-even helpers. It does not collect telemetry, persist portfolio pools, determine tax, or write accounting entries. Implementation completion is separate from typecheck, test, build, external-consumer and review verification in CHECKLIST.md.
+
 ## Subscription economics design
 
-See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed costing dimensions, resource drivers, shared-cost allocation, revenue adjustment semantics, subscription metrics, formulas and acceptance criteria. This design is the prerequisite for Phase 3 and Phase 4 implementation; it does not claim those expanded APIs are implemented.
+See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed cost dimensions, resource drivers, shared-cost allocation, quote-adjustment semantics, Phase 3 formulas and Phase 4 metrics design. Phase 3 implementation is complete; Phase 4 forecast/retention APIs remain future work.
 
 ## Approaches considered
 

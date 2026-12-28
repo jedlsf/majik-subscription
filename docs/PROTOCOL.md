@@ -8,7 +8,7 @@ A serialized plan carries:
 - __type: MajikSubscription.
 - __object: json.
 - Common catalogue identity: ID, slug, name, category, type, status and timestamps.
-- Subscription metadata and settings.
+- Subscription metadata and settings, including pricing, entitlements, resource cost definitions and subscriber planning inputs.
 
 The npm package major version and wire schema version are independent.
 
@@ -16,7 +16,7 @@ The npm package major version and wire schema version are independent.
 
 Every live MajikMoney instance is projected to the canonical MajikMoney JSON DTO. Parsing rehydrates Money values using MajikMoney before plan validation.
 
-Pricing components must use the plan currency. Costing currency must match pricing currency when both are used in a financial projection.
+Pricing components must use the plan currency. Costing currency must match pricing currency when both are used in a financial projection. Resource cost definitions may include categories, fixed/per-subscriber/measured/tiered/shared-pool drivers, charge timing, treatment, attribution and intervals. Period-specific resource quantities and shared-pool allocations are estimate inputs, not serialized plan metadata.
 
 ## Extensions
 
@@ -24,7 +24,7 @@ Pricing extension key and JSON configuration may be serialized. Runtime callback
 
 ## Derived values
 
-Quote totals, cost estimates, MRR, ARR and monthly finance projections are derived on demand and are not stored as cached plan metadata.
+Quote totals, cost estimates, MRR, ARR, profitability and monthly finance projections are derived on demand and are not stored as cached plan metadata. Pricing adjustment scope is serialized as part of the plan definition; an omitted scope defaults to all quote amounts for compatibility. Legacy per-unit costing inputs are normalized to the measured-unit representation.
 
 ## Trust model
 

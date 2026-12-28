@@ -27,15 +27,21 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | setCosting(costing) | Replace the delivery cost model. |
 | setPlanning(planning) | Replace monthly subscriber forecasts. |
 | getPriceQuote(input?, extensions?) | Quote prices, add-ons, adjustments and explicit taxes. |
-| getMRR(input?, extensions?) | Convert recurring quote value to a monthly equivalent. |
-| getARR(input?, extensions?) | Return MRR multiplied by twelve. |
-| getCostEstimate(input?) | Estimate fixed and variable delivery costs. |
-| getMonthlyProjection(month, input?) | Derive one monthly finance scenario. |
+| getMRR(input?, extensions?) | Convert net recurring quote value after scoped adjustments to a monthly equivalent, before tax. |
+| getARR(input?, extensions?) | Return net MRR multiplied by twelve. |
+| getCostEstimate(input?) | Return detailed resource cost lines, monthly equivalents, allocation evidence and classified totals. Measured quantities and shared-pool inputs are mandatory when configured. |
+| getCostOfService(input?) | Return cost-of-service totals from an explicit resource estimate, or null when shared allocations are incomplete. |
+| getCostPerSubscriber(input?) | Return recurring cost of service per active subscriber, or null when no subscriber basis is supplied, the basis is zero or the estimate is incomplete. |
+| getMonthlyProjection(month, input?) | Derive a monthly estimate using net recurring revenue, explicit resource quantities and shared pools. |
+| getGrossProfit(month, input?) / getGrossMargin(month, input?) | Derive recurring gross profitability after cost of service. |
+| getContributionProfit(month, input?) / getContributionMargin(month, input?) | Derive recurring contribution profitability after variable cost of service. |
+| getOperatingProfit(month, input?) / getOperatingMargin(month, input?) | Derive recurring operating profitability after operating expenses. |
+| getBreakEvenSubscribers(input) | Calculate the whole subscriber count needed to cover fixed monthly cost of service from explicit unit assumptions. |
 | toBaseJSON() | Return the shared MajikSKU base projection. |
 | toJSON() | Return the versioned MajikSubscription JSON envelope. |
 | parseFromJSON(input) | Parse and validate a V1 plan envelope; string input is bounded to 5 MB. |
 
-MRR and ARR represent recurring list-price equivalents. They exclude one-time charges, discounts, surcharges and taxes.
+MRR and ARR represent net recurring revenue after scoped discounts/surcharges and before tax. One-time charges, one-time adjustments and taxes are excluded from recurring revenue.
 
 ## Pricing functions
 
@@ -58,7 +64,7 @@ Component kinds:
 
 A volume tier applies one selected rate to every measured unit. A graduated schedule applies each tier rate only to its marginal band.
 
-An add-on groups components and defines optional/required/default/maximum quantities. A required add-on must be selected at quote time; it does not need a default quantity. Quote selections must be positive safe integers within the configured maximum. An adjustment is a fixed or percentage discount/surcharge. Percentage rates are fractions (0.1 means 10%) and apply to the pre-tax quote subtotal. Tax amounts are explicit inputs, never inferred.
+An add-on groups components and defines optional/required/default/maximum quantities. A required add-on must be selected at quote time; it does not need a default quantity. Quote selections must be positive safe integers within the configured maximum. An adjustment is a fixed or percentage discount/surcharge with optional scope: recurring, one-time or all (default all for compatibility). Percentage rates are fractions (0.1 means 10%) and apply to the selected pre-tax subtotal. An all-scope adjustment is allocated pro rata across the pre-adjustment recurring and one-time values, with the split retained on its quote line. The quote keeps gross recurringTotal/oneTimeTotal plus netRecurringTotal/netOneTimeTotal and per-scope adjustment totals. MRR uses netRecurringTotal; tax amounts are explicit inputs, never inferred.
 
 Custom callbacks must return a non-negative MajikMoney in the plan currency. A runtime extension registry may be a Map or a plain own-data-property record. Extension configuration is deeply frozen for the duration of the callback. Callbacks are not serialized with plan data.
 
@@ -83,11 +89,38 @@ The evaluators do not read clocks, persist usage, authorize a user or reserve qu
 
 ## Costing
 
-normalizeSubscriptionCosting(value) validates a single-currency cost model.
+The pure cost utilities are:
 
-estimateSubscriptionCosting(costing, input) returns fixed and variable cost totals from subscriber and usage multipliers.
+- normalizeSubscriptionCosting(value): NormalizedSubscriptionCosting
+- estimateSubscriptionCosting(costing, input?): SubscriptionCostEstimate
+- calculateSubscriptionGrossMargin(revenue, cost): number | null
+- calculateSubscriptionCostPerSubscriber(estimate, subscribers): MajikMoney | null
 
-calculateSubscriptionGrossMargin(revenue, cost) returns a decimal fraction: 0.25 means 25%.
+See the [Resource Costing and Unit Economics Guide](docs/COSTING.md) for a worked model and projection example.
+
+A cost component identifies a resource category (standard suggestions include database, compute, storage, WAF/security, network, backup, monitoring, maintenance, support and licensing; custom category strings are supported), treatment (cost-of-service or operating-expense), attribution (direct or shared), charge timing (recurring or one-time), behavior (fixed or variable) and, for recurring direct rates, a billing interval.
+
+Supported drivers:
+- **fixed** — one reservation/base amount, with optional multiplicative quantity.
+- **per-subscriber** — unit cost multiplied by the recurring subscriber count or, for one-time charges, new subscribers.
+- **measured-unit** — an explicit quantityKey, unit and quantity scope (plan or per-subscriber).
+- **tiered** — a measured quantity priced by volume or graduated marginal bands.
+- **shared-pool** — a caller-supplied pool amount and reproducible numerator/denominator allocation using fixed, subscriber, usage or revenue share.
+
+Recurring rates normalize to a monthly equivalent using the same calendar-average convention as recurring pricing. One-time charges are kept separate from recurring monthly totals. Each line retains the original rate amount, monthly equivalent, units, interval, quantity scope, tier bands or allocation inputs. Totals distinguish direct and allocated, cost-of-service and operating expenses, fixed and variable, recurring and one-time.
+
+SubscriptionCostEstimateInput accepts subscribers, newSubscribers, named quantities, and sharedPools keyed by component ID. Every configured measured/tiered quantityKey must be supplied; missing measurements are an error, never an assumed zero. Each configured shared pool also requires period-specific amount, numerator and denominator (and an interval for recurring pools). A zero denominator yields a null line amount, lists the line in unallocatedSharedLineIds and marks the estimate complete: false; derived profitability is then null rather than understated.
+
+Legacy per-unit cost components remain accepted and are normalized to measured-unit with a component-ID quantity key. New definitions should use the explicit measured-unit shape.
+
+## Profitability and break-even
+
+The pure finance helpers are:
+
+- calculateSubscriptionProfitability(input): SubscriptionProfitability
+- calculateSubscriptionBreakEvenSubscribers(input): number | null
+
+Profitability is calculated from net recurring revenue and recurring cost assumptions. Gross profit subtracts recurring cost of service; contribution profit subtracts recurring variable cost of service; operating profit subtracts cost of service and recurring operating expenses. Ratios are decimal fractions and are null when recurring revenue is zero or the estimate is incomplete. One-time revenue and cost remain separate. Break-even requires explicit fixed monthly cost of service, monthly revenue per subscriber and variable monthly cost per subscriber; it rounds up to a whole subscriber and returns null when unit contribution is non-positive.
 
 ## Planning and finance
 
@@ -95,11 +128,11 @@ normalizeSubscriptionPlanning(value) validates and sorts YYYY-MM forecast entrie
 
 setSubscriptionForecast(planning, entry) inserts or replaces a month.
 
-calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input) derives MRR, ARR, one-time revenue, cost, gross profit, gross margin and net profit. Taxes and operating expenses are explicit inputs.
+calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input) derives net MRR/ARR, net one-time revenue, detailed resource cost lines, cost-of-service, operating expenses, gross/contribution/operating profit and margin, cost per subscriber and net profit. Explicit measured quantities and shared-pool inputs are passed through to the estimator; taxes and additional operating expenses are explicit inputs.
 
 ## Public contracts
 
-Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostEstimate, SubscriptionPlanning, SubscriptionMonthlyForecast, SubscriptionMonthlyProjection, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
+Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionPlanning, SubscriptionMonthlyForecast, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
 
 ## Constants
 
@@ -110,14 +143,10 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
 
 
-## Implemented Phase 0 and Phase 1 behavior
+## Implemented phases 0–3
 
-The Phase 0 domain/package foundation and Phase 1 modular pricing implementation are present in the current source. The verification commands remain pending until executed in a network-enabled checkout; see [Checklist](CHECKLIST.md).
+The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators and Phase 3 resource costing/unit economics are implemented in source. Typecheck, tests, build, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
 
-## Next economics API expansion — design target
+## Phase 4 economics API expansion — design target
 
-The current 2.0 implementation has basic fixed/per-subscriber/per-unit costing and monthly projections. The next design refinement is specified in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md); these capabilities are **not yet implemented**.
-
-The target API retains `getMRR`, `getARR`, `getCostEstimate` and `getMonthlyProjection`, and adds resource-level cost breakdowns, direct/shared cost attribution, cost-of-service versus operating-expense totals, gross/contribution/operating profitability, cost per subscriber, break-even subscribers, logo/revenue churn, GRR, NRR, ARPU and an assumption-based LTV estimate. A consolidated `getSubscriptionMetrics(input)` should expose the values and assumptions in one result.
-
-Before implementation, quote results must separate net recurring and net one-time amounts after scoped discounts/surcharges; MRR/ARR and margins must use net recurring revenue before tax. Forecasts must distinguish opening, new, churned, average-active and derived ending subscribers. The design document defines formulas, null/zero-denominator behavior and acceptance tests.
+Subscriber forecast refinement and retention metrics remain future work: starting/new/churned/average-active/ending subscriber semantics, logo churn, aggregate revenue churn, GRR, NRR, ARPU, assumption-based LTV, CAC payback and LTV:CAC. These Phase 4 APIs are not implemented by the current Phase 3 work. See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the design target.
