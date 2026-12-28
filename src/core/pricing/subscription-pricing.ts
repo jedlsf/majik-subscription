@@ -18,6 +18,7 @@ import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
   failSubscriptionValidation as fail,
   assertSubscriptionRecord,
+  assertSubscriptionKeys,
   assertSubscriptionString,
   assertSubscriptionQuantity,
   assertSubscriptionMoney,
@@ -64,6 +65,18 @@ function component(
   currency: string,
 ): SubscriptionPriceComponent {
   const x = object(value, path);
+  const kind = x.kind;
+  const common = ["id", "name", "kind", "charge"];
+  const variantKeys: Record<string, readonly string[]> = {
+    fixed: [...common, "amount"],
+    unit: [...common, "unit", "unitPrice"],
+    usage: [...common, "meterId", "unit", "unitPrice", "billingIncrement", "rounding"],
+    tiered: [...common, "mode", "unit", "tiers"],
+    extension: [...common, "extensionKey", "configuration"]
+  };
+  const allowed = variantKeys[String(kind)];
+  if (allowed === undefined) fail(path + ".kind", "must be fixed, unit, usage, tiered or extension.");
+  assertSubscriptionKeys(x, allowed, path);
   const id = string(x.id, path + ".id", 128);
   const name = string(x.name, path + ".name");
   const charge = x.charge ?? "recurring";
@@ -123,7 +136,7 @@ function component(
         fail(path + ".tiers", "must be a non-empty bounded array.");
       let previous = 0;
       const tiers: SubscriptionPriceTier[] = tierValues.map((raw, i) => {
-        const t = object(raw, path + ".tiers[" + i + "]");
+        const t = object(raw, path + ".tiers[" + i + "]", ["upToQuantity", "unitPrice"]);
         const upTo =
           t.upToQuantity === null
             ? null
@@ -192,7 +205,7 @@ function addon(
   currency: string,
 ): SubscriptionAddOn {
   const path = "pricing.addOns[" + index + "]";
-  const x = object(value, path);
+  const x = object(value, path, ["id", "name", "description", "required", "defaultQuantity", "maximumQuantity", "components"]);
   if (
     !Array.isArray(x.components) ||
     !x.components.length ||
@@ -282,7 +295,11 @@ function adjustment(
 export function normalizeSubscriptionPricing(
   value: unknown,
 ): SubscriptionPricing {
-  const x = object(cloneSubscriptionData(value, "pricing"), "pricing");
+  const x = object(
+    cloneSubscriptionData(value, "pricing"),
+    "pricing",
+    ["currency", "interval", "components", "addOns", "adjustments"]
+  );
   const currency = string(x.currency, "pricing.currency", 3);
   MajikMoney.zero(currency);
   const cadence = interval(x.interval);
@@ -549,7 +566,7 @@ function normalizeQuoteInput(
   pricing.adjustments?.forEach((v) => usedIds.add(v.id));
   const taxes = rawTaxes.map((raw, index) => {
     const path = "quote input.taxes[" + index + "]";
-    const tax = object(raw, path);
+    const tax = object(raw, path, ["id", "name", "amount"]);
     const id = string(tax.id, path + ".id", 128);
     const name = string(tax.name, path + ".name");
     if (usedIds.has(id))
