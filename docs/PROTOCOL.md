@@ -20,6 +20,16 @@ The V1 parser requires the complete MajikSKU base envelope plus schemaVersion. I
 
 The parser accepts either JSON text or a typed in-memory toJSON projection. Parsing a live projection preserves nested MajikMoney instances. Unsupported envelope properties are rejected rather than silently discarded.
 
+## Input resource bounds and nested shape validation
+
+Both JSON text and direct in-memory payloads pass bounded data processing. JSON text is limited to 2 MiB of UTF-8 before parsing. The descriptor-based graph traversal limits aggregate encoded JSON data to 2 MiB, depth to 32, visited nodes to 50,000, object properties to 512 per object and array entries to 512 per array. Explicit migration chains are limited to 32 steps.
+
+The traversal requires own enumerable data properties for record fields, rejects accessors and symbol keys, and rejects sparse or decorated arrays. It rejects circular graphs, unsupported value types, non-finite numbers and unsupported object prototypes. Detached records use null prototypes; detached arrays and canonical Money DTOs are protected from inherited serialization hooks.
+
+V1 nested structures are validated independently rather than relying only on the top-level envelope allowlist. Description, billing, interval, settings.system, pricing components, add-ons, tax lines, tiers, adjustments and forecast entries reject fields outside their supported shape. Financial helper inputs and cost estimate results are snapshotted before calculations.
+
+These checks prevent unknown nested fields from being silently ignored. They do not turn a mutable in-memory plan into an immutable or authenticated object.
+
 ## Canonical pricing representation
 
 Pricing components are normalized before they are stored on a plan or emitted in its JSON projection. An omitted component `charge` defaults to `"recurring"`, and the normalized V1 JSON explicitly includes that effective value. One-time components must declare `charge: "one-time"`. This ensures the serialized pricing definition captures the charge timing actually used by quote calculations.
@@ -48,7 +58,9 @@ Quote totals, cost estimates, MRR, ARR, profitability, subscriber movement, reve
 
 ## Trust model
 
-Schema validation confirms only that the input satisfies this format and domain checks. It does not prove origin, authorization, signature, freshness or tamper evidence. Applications that require authenticity must add an appropriate integrity/signature mechanism outside this protocol.
+Schema validation confirms only that the input satisfies this format and domain checks. It does not prove origin, authorization, signature, freshness, replay resistance or tamper evidence. A plan remains mutable in memory; validation-backed quote and serialization operations re-check it, but the SDK does not provide an immutable audit trail. Applications that require authenticity or replay protection must add an appropriate signature/MAC, key management, authorization and freshness mechanism outside this protocol.
+
+The bounded traversal is not a JavaScript sandbox. A hostile same-realm Proxy can execute traps when reflection inspects it; the SDK catches inspection failures and rejects the input but cannot prevent side effects inside a trap. It also cannot defend a compromised realm where built-in intrinsics, dependency prototypes or the package runtime have already been replaced.
 
 ## Parsing and compatibility
 
