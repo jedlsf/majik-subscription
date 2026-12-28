@@ -173,12 +173,41 @@ export class MajikSubscription<
 
   /** Combine common MajikSKU validation with subscription-owned domain checks. */
   override validateSelf():MajikSKUValidationResult {
-    const live=this.metadata;
-    let base:MajikSKUValidationResult;
-    try{this.metadata=serializeSubscriptionData(live) as unknown as SubscriptionMetadata<TType,TAttributes>;base=super.validateSelf();}
-    catch{base=new MajikSKUValidationResult([{code:"majik-subscription.metadata.invalid",field:"metadata",message:"Metadata contains an unsafe or unsupported data graph."}]);}
-    finally{this.metadata=live;}
-    return MajikSKUValidationResult.combine(base,validateSubscription(live,this.settings));
+    const liveMetadata = this.metadata;
+    let safeMetadata: SubscriptionMetadata<TType,TAttributes> | undefined;
+    let safeSettings: SubscriptionSettings | undefined;
+    let base: MajikSKUValidationResult;
+
+    try {
+      safeMetadata = cloneSubscriptionData(
+        liveMetadata,
+        "subscription validation metadata",
+      );
+      safeSettings = cloneSubscriptionData(
+        this.settings,
+        "subscription validation settings",
+      );
+      this.metadata = serializeSubscriptionData(
+        safeMetadata,
+      ) as unknown as SubscriptionMetadata<TType,TAttributes>;
+      base = super.validateSelf();
+    } catch {
+      base = new MajikSKUValidationResult([{
+        code: "majik-subscription.metadata.invalid",
+        field: "metadata",
+        message: "Metadata contains an unsafe or unsupported data graph.",
+      }]);
+    } finally {
+      this.metadata = liveMetadata;
+    }
+
+    if (safeMetadata === undefined || safeSettings === undefined) {
+      return base;
+    }
+    return MajikSKUValidationResult.combine(
+      base,
+      validateSubscription(safeMetadata, safeSettings),
+    );
   }
 
   /** Replace custom JSON-compatible attributes through the validated update boundary. */

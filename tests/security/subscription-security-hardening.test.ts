@@ -124,7 +124,10 @@ describe("MajikSubscription final security hardening", () => {
   it("treats constructor.prototype payloads as data without polluting Object.prototype", () => {
     const attributes = JSON.parse(
       '{"constructor":{"prototype":{"subscriptionSecurityPolluted":true}},"entries":[{"value":"kept"}]}',
-    ) as Record<string, unknown>;
+    ) as {
+      constructor: { prototype: { subscriptionSecurityPolluted: boolean } };
+      entries: Array<{ value: string }>;
+    };
     const plan = createMajikSubscription({
       id: "constructor-gadget",
       name: "Constructor Gadget",
@@ -280,9 +283,30 @@ describe("MajikSubscription final security hardening", () => {
     expect(() => plan.getPriceQuote()).toThrow();
     expect(() => plan.toJSON()).toThrow();
 
-    const metadata = plan.metadata as unknown as Record<string, unknown>;
-    metadata.injectedMetadata = "not in V1";
-    expect(() => plan.toJSON()).toThrow(/unsupported property/i);
+    const metadataTamperPlan = makePlan();
+    (metadataTamperPlan.metadata as unknown as Record<string, unknown>).injectedMetadata =
+      "not in V1";
+    expect(() => metadataTamperPlan.toJSON()).toThrow(/unsupported property/i);
+  });
+
+  it("rejects post-construction accessor tampering without invoking the getter", () => {
+    const plan = makePlan();
+    let getterCalls = 0;
+    Object.defineProperty(plan.metadata, "billing", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return {
+          interval: { unit: "month", count: 1 },
+          proration: "none",
+          autoRenewByDefault: true,
+        };
+      },
+    });
+
+    expect(() => plan.toJSON()).toThrow();
+    expect(getterCalls).toBe(0);
   });
 
   it("rejects unexpected factory billing and direct-constructor system properties", () => {
