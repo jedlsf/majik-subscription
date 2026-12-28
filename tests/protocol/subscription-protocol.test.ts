@@ -50,6 +50,7 @@ describe("MajikSubscription Protocol V1 fixtures", () => {
         }],
       },
     });
+    expect(plan.metadata.pricing?.components[0]?.charge).toBe("recurring");
     expect(JSON.parse(JSON.stringify(plan))).toEqual(moneyFixture);
 
     const restored = MajikSubscription.parseFromJSON(moneyFixture);

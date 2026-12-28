@@ -46,6 +46,7 @@
           "id": "base",
           "name": "Base",
           "kind": "fixed",
+          "charge": "recurring",
           "amount": {
             "__type": "MajikMoney",
             "amount": "12500",
