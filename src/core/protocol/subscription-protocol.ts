@@ -1,5 +1,5 @@
 import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "../constants/subscription.js";
-import { assertSubscriptionRecord, assertSubscriptionKeys } from "../utils/subscription-validation.js";
+import { readSubscriptionOwnDataProperties } from "../utils/subscription-data.js";
 
 const SUBSCRIPTION_V1_ROOT_KEYS = [
   "baseSchemaVersion", "__type", "__object", "id", "slug", "name",
@@ -15,13 +15,12 @@ const SUBSCRIPTION_V1_SETTINGS_KEYS = ["status", "visibility", "system"] as cons
 export function assertSubscriptionV1Envelope(
   value: unknown
 ): asserts value is Record<string, unknown> {
-  const root = assertSubscriptionRecord(value, "subscription JSON");
-  assertSubscriptionKeys(root, SUBSCRIPTION_V1_ROOT_KEYS, "subscription JSON");
-  for (const key of SUBSCRIPTION_V1_ROOT_KEYS) {
-    if (!Object.prototype.hasOwnProperty.call(root, key)) {
-      throw new TypeError("subscription JSON." + key + " is required.");
-    }
-  }
+  const root = readSubscriptionOwnDataProperties(
+    value,
+    "subscription JSON",
+    SUBSCRIPTION_V1_ROOT_KEYS,
+    SUBSCRIPTION_V1_ROOT_KEYS
+  );
   if (root.schemaVersion !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION ||
     root.baseSchemaVersion !== 1 ||
     root.__type !== "MajikSubscription" ||
@@ -29,21 +28,19 @@ export function assertSubscriptionV1Envelope(
     throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
   }
 
-  const metadata = assertSubscriptionRecord(root.metadata, "subscription JSON.metadata");
-  assertSubscriptionKeys(metadata, SUBSCRIPTION_V1_METADATA_KEYS, "subscription JSON.metadata");
-  for (const key of ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning"]) {
-    if (!Object.prototype.hasOwnProperty.call(metadata, key)) {
-      throw new TypeError("subscription JSON.metadata." + key + " is required.");
-    }
-  }
+  const metadata = readSubscriptionOwnDataProperties(
+    root.metadata,
+    "subscription JSON.metadata",
+    SUBSCRIPTION_V1_METADATA_KEYS,
+    ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning"]
+  );
 
-  const settings = assertSubscriptionRecord(root.settings, "subscription JSON.settings");
-  assertSubscriptionKeys(settings, SUBSCRIPTION_V1_SETTINGS_KEYS, "subscription JSON.settings");
-  for (const key of ["status", "visibility"]) {
-    if (!Object.prototype.hasOwnProperty.call(settings, key)) {
-      throw new TypeError("subscription JSON.settings." + key + " is required.");
-    }
-  }
+  const settings = readSubscriptionOwnDataProperties(
+    root.settings,
+    "subscription JSON.settings",
+    SUBSCRIPTION_V1_SETTINGS_KEYS,
+    ["status", "visibility"]
+  );
 
   if (root.category !== metadata.category || root.type !== metadata.type || root.status !== settings.status) {
     throw new TypeError("Subscription JSON base projections must match metadata and settings.");

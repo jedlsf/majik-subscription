@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MajikMoney } from "@thezelijah/majik-money";
 import { createMajikSubscription } from "../../src/core/factory/create-majik-subscription.js";
 import { MajikSubscription } from "../../src/core/majik-subscription.js";
+import { assertSubscriptionV1Envelope } from "../../src/core/protocol/subscription-protocol.js";
 
 const minimalFixture = JSON.parse(
   readFileSync(new URL("../fixtures/protocol-v1-minimal.json", import.meta.url), "utf8"),
@@ -143,6 +144,22 @@ describe("MajikSubscription Protocol V1 fixtures", () => {
     const extraMoneyProperty = copy(moneyFixture);
     extraMoneyProperty.metadata.pricing.components[0].amount.scale = 2;
     expect(() => MajikSubscription.parseFromJSON(extraMoneyProperty)).toThrow(/money value is malformed/i);
+  });
+
+  it("rejects accessor-backed envelope properties without executing them", () => {
+    let calls = 0;
+    const accessorPayload = copy(minimalFixture);
+    Object.defineProperty(accessorPayload, "name", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        calls += 1;
+        return "unexpected";
+      }
+    });
+
+    expect(() => assertSubscriptionV1Envelope(accessorPayload)).toThrow(/data property/i);
+    expect(calls).toBe(0);
   });
 
   it("rejects malformed JSON text and oversized payloads", () => {
