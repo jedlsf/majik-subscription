@@ -71,7 +71,7 @@ describe("subscription entitlements", () => {
     expect(() => normalizeSubscriptionEntitlements({
       features: [],
       unsupported: true
-    } as never)).toThrow(/unsupported property/i);
+    } as never)).toThrow(/not a supported property/i);
   });
 
   it("does not execute accessors while normalizing entitlement data", () => {
@@ -275,6 +275,6 @@ describe("subscription entitlements", () => {
     })).toThrow(/finite/i);
     expect(() => evaluateSubscriptionUsageAllowance(entitlements, "api", {
       consumedUnits: 1, unexpected: true
-    } as never)).toThrow(/unsupported property/i);
+    } as never)).toThrow(/not a supported property/i);
   });
 });
