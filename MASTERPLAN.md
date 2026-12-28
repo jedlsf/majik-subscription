@@ -120,7 +120,7 @@ majik-subscription/
 3. Support add-ons, custom pricing extensions and adjustments.
 4. Represent plan entitlements independently from price.
 5. Use MajikMoney for every monetary value and calculation.
-6. Accept monthly subscriber forecasts and derive MRR, ARR, costs, margins and profit projections.
+6. Accept monthly subscriber forecasts and derive MRR, ARR, resource-level costs, margins, churn, retention, ARPU and profit projections.
 7. Follow MajikProduct/MajikService organization, package export and validation conventions.
 8. Keep serialized plan definitions declarative; callbacks are runtime-only.
 9. Distinguish estimates from actual finance/accounting records.
@@ -145,9 +145,13 @@ majik-subscription/
 
 **Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. The consuming application enforces them.
 
-**Costing and planning.** Cost models support fixed, per-subscriber and per-unit components. Planning stores caller-supplied monthly active/new/churned subscriber forecasts and optional churn assumptions.
+**Costing and planning.** The target costing model itemizes resources with categories, explicit units and periods, fixed/per-subscriber/measured/tiered drivers, direct or shared allocation, and cost-of-service versus operating-expense treatment. Planning uses unambiguous opening/new/churned/average-active subscriber inputs and caller-supplied aggregate recurring-revenue movements.
 
-**Finance.** MRR and ARR are derived from recurring quote components and interval. Monthly projections combine forecasts, recurring quotes, one-time revenue, costs and explicit expenses/taxes. Outputs are estimates, not ledger entries.
+**Finance.** MRR and ARR use net recurring revenue after scoped recurring discounts/surcharges and before tax. Monthly projections expose resource-level costs, cost of service, operating expenses, gross/contribution/operating margins, and explicit one-time amounts. Aggregate metrics include logo/revenue churn, GRR, NRR, ARPU and assumption-based LTV. Outputs are estimates, not ledger entries.
+
+## Subscription economics design
+
+See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed costing dimensions, resource drivers, shared-cost allocation, revenue adjustment semantics, subscription metrics, formulas and acceptance criteria. This design is a prerequisite to the next implementation phase; it does not claim that the expanded APIs are implemented.
 
 ## Approaches considered
 

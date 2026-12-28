@@ -27,10 +27,21 @@
 - [x] Feature entitlement flags.
 - [x] Included and maximum seat allowances.
 - [x] Usage allowances, limits and rollover.
-- [x] Fixed, per-subscriber and per-unit costing.
-- [x] Monthly active/new/churned subscriber forecasts.
-- [x] Derived MRR and ARR.
-- [x] Derived monthly revenue, cost, profit and margin estimates.
+- [ ] Resource-level costing categories, drivers, units and billing intervals.
+- [ ] Fixed, per-subscriber, measured-unit and tiered cost rates.
+- [ ] Direct resource attribution and auditable shared-pool allocation.
+- [ ] Cost-of-service versus operating-expense classification.
+- [ ] Monthly cost estimates consume explicit usage quantities.
+- [ ] Opening/new/churned/average-active subscriber forecast semantics.
+- [ ] Net recurring MRR/ARR after scoped adjustments.
+- [ ] Gross, contribution and operating profitability measures.
+- [ ] Logo churn, revenue churn, GRR, NRR and ARPU.
+- [ ] Assumption-based LTV, CAC payback and break-even calculations.
+
+## Subscription economics design
+
+- [x] Detailed design, formulas, example resources and implementation acceptance criteria documented in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md).
+- [ ] Implement the designed costing, forecast, quote and metrics contracts before the first 2.0 release.
 
 ## Validation and serialization
 
