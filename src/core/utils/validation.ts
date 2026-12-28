@@ -53,6 +53,7 @@ export interface BillingIntervalValidationOptions {
   readonly strictKeys?: boolean;
   readonly recordMessage?: string;
   readonly unitMessage?: string;
+  readonly quantityMessage?: string;
 }
 export function normalizeSubscriptionBillingInterval(value: unknown, path: string, options: BillingIntervalValidationOptions = {}): { readonly unit: SubscriptionIntervalUnit; readonly count: number } {
   const item = assertRecord(value, path, options.recordMessage ?? "must be an object.");
@@ -61,7 +62,7 @@ export function normalizeSubscriptionBillingInterval(value: unknown, path: strin
   const count = assertBoundedQuantity(item.count, path + ".count", {
     maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
     minimum: 1,
-    message: "must be a finite positive quantity.",
+    message: options.quantityMessage ?? "must be a finite positive quantity.",
   });
   if (!Number.isSafeInteger(count) || count > 1200) failValidation(path + ".count", "must be a positive safe integer <= 1200.");
   return { unit: item.unit as SubscriptionIntervalUnit, count };

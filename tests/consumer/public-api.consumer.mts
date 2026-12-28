@@ -25,6 +25,7 @@ import type {
   SubscriptionRevenueRetentionMetrics,
   SubscriptionSubscriberMovement,
 } from "@thezelijah/majik-subscription/types";
+import type { SubscriptionPayloadInspection } from "@thezelijah/majik-subscription/utils";
 
 const php = MajikMoney.fromMajor(100, "PHP");
 const planning: SubscriptionPlanning = {
@@ -84,7 +85,7 @@ const builtPayload = buildSubscriptionPayload({
 });
 const parsedPayload = parseSubscriptionPayload(builtPayload);
 const encodedPayload: string = serializeSubscriptionPayload(parsedPayload);
-const inspection = inspectSubscriptionPayload(encodedPayload);
+const inspection: SubscriptionPayloadInspection = inspectSubscriptionPayload(encodedPayload);
 const validPayload: boolean = isSubscriptionPayload(builtPayload);
 const upgradedPayload: MajikSubscriptionJSON = upgradeSubscriptionPayload(builtPayload);
 const migratedPayload = migrateSubscriptionPayload(
@@ -108,4 +109,10 @@ void [
   planMetrics,
   envelope,
   monthlyRevenue,
+  parsedPayload,
+  encodedPayload,
+  inspection,
+  validPayload,
+  upgradedPayload,
+  migratedPayload,
 ];

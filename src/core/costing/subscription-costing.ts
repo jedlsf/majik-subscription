@@ -64,6 +64,7 @@ const interval = (value: unknown, path: string): { unit: "day" | "week" | "month
     strictKeys: true,
     recordMessage: "must be a plain object.",
     unitMessage: "must be day, week, month or year.",
+    quantityMessage: "must be a finite positive quantity within the configured limit.",
   });
 const money = (value: unknown, currency: string, path: string): MajikMoney =>
   assertMoneyCurrency(value, currency, path, "costing");

@@ -132,6 +132,7 @@ import * as types from "@thezelijah/majik-subscription/types";
 
 assert.equal(typeof root.createMajikSubscription, "function");
 assert.equal(typeof root.MajikSubscription, "function");
+assert.equal(typeof root.MajikSKUCapabilityRegistry, "function");
 assert.equal(domain.MajikSubscription, root.MajikSubscription);
 assert.equal(typeof utils.calculateSubscriptionSubscriberMovement, "function");
 assert.equal(typeof utils.calculateSubscriptionRevenueRetention, "function");
