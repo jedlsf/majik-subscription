@@ -4,7 +4,7 @@
 
 MajikSubscription is a subscription-plan domain extension of MajikSKU. MajikSKU owns common catalogue identity and lifecycle. MajikMoney owns monetary representation and arithmetic.
 
-\`\`\`text
+```text
 Application
   |
   +-- MajikSubscription
@@ -20,7 +20,7 @@ Application
   |
   +-- MajikSKU
   +-- MajikMoney
-\`\`\`
+```
 
 MajikSubscription extends MajikSKU directly, not MajikService. Subscription commercial terms and service-delivery policies are distinct.
 
@@ -41,9 +41,9 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/types | Branded ID and JSON-compatible custom attributes |
 | core/pricing | Pricing normalization and quote calculation |
 | core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
-| core/costing | Resource-level cost normalization, quantity drivers, shared-pool allocation and estimates |
-| core/planning | Unambiguous opening/new/churned/average-active subscriber forecasts |
-| core/finance | Net MRR/ARR, profitability, churn/retention, ARPU and monthly scenarios |
+| core/costing | Resource category/rate normalization, quantity validation, interval conversion, direct/shared allocation and auditable estimates |
+| core/planning | Caller-supplied monthly subscriber forecast normalization; unambiguous forecast semantics remain Phase 4 work |
+| core/finance | Net MRR/ARR, recurring profitability, cost per subscriber, break-even and monthly scenarios |
 | core/validation | Subscription-specific validation composed with MajikSKU |
 | core/serialization | Public facade for Money-aware serialization helpers |
 | core/utils | Bounded clone, serialization and rehydration utilities |
@@ -65,9 +65,9 @@ A plan declares one currency and a recurring interval. Components can be recurri
 - Graduated tiering.
 - Serializable extension descriptor with runtime quote callback.
 
-Volume pricing chooses one unit rate for all measured units. Graduated pricing prices each tier's marginal band separately. Add-ons group components. Adjustments apply fixed/percentage discounts or surcharges. Taxes are explicit caller inputs.
+Volume pricing chooses one unit rate for all measured units. Graduated pricing prices each tier's marginal band separately. Add-ons group components. Adjustments apply fixed/percentage discounts or surcharges scoped to recurring, one-time or all amounts; all-scope adjustments are pro-rated across the original quote subtotals and the split is retained. Taxes are explicit caller inputs. MRR uses the net recurring subtotal after recurring adjustments and before tax.
 
-The quote is detached line data with recurring, one-time, adjustment, tax and grand totals.
+The quote is detached line data with gross and net recurring/one-time subtotals, per-scope discounts/surcharges, tax and grand totals.
 
 ## Runtime extensions
 
@@ -81,12 +81,11 @@ For usage, overage above the included allowance is distinct from excess above th
 
 ## Costing and finance
 
-Costing is designed to be resource-level and auditable: each component records category, financial treatment, direct/shared attribution, charge timing, rate, unit, quantity driver and interval. Cost drivers include fixed, per-subscriber, measured-unit and tiered rates. Shared infrastructure can be allocated by an explicit fixed share, subscriber share, usage share or revenue share. Monthly estimates must receive measured quantity inputs; a missing measurement must never silently appear as zero cost.
+Costing is resource-level and auditable: each component records category, financial treatment, direct/shared attribution, charge timing, rate, unit, quantity driver/scope and recurring interval. Cost drivers include fixed, per-subscriber, measured-unit, volume-tiered and graduated-tiered rates. Shared pools allocate caller-supplied amounts by fixed, subscriber, usage or revenue share; the estimate retains numerator, denominator, share, pool amount and period. Missing measured quantities fail validation. A zero allocation denominator yields an explicit null line and an incomplete estimate.
 
-Cost-of-service (direct plus allocated delivery cost) is kept separate from operating expenses. Gross margin, contribution margin and operating margin use explicitly defined denominators. MRR/ARR use net recurring revenue after recurring adjustments and before tax; one-time revenue and taxes are separate.
+Cost-of-service (direct plus allocated delivery cost) is kept separate from operating expenses. Estimates expose direct, allocated, fixed, variable, recurring and one-time totals. Recurring cost lines normalize to monthly equivalents; one-time charges remain separate. Gross, contribution and operating profitability use net recurring revenue after scoped adjustments and before tax. Cost per subscriber and break-even helpers are explicit calculations from supplied assumptions. One-time revenue and costs stay distinct from recurring unit economics.
 
-Planning uses starting, new, churned and average-active subscriber counts. Aggregate caller-supplied revenue movements enable logo churn, revenue churn, GRR and NRR. ARPU and an assumption-based LTV estimate may be derived. All metrics remain scenario calculations from supplied values, not actual receipts, a customer ledger, cohort analytics or tax determinations. See [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
-
+Phase 4 planning refinements and aggregate subscriber/revenue metrics remain future work. The current plan-level calculations do not collect telemetry, determine taxes, persist costs or create accounting entries. See [Costing](COSTING.md) and [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
 ## Mutation
 
 Update methods clone and merge candidate data, normalize subscription-owned structures and validate before committing. Invalid updates restore previous data references and do not advance the update timestamp.

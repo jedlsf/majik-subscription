@@ -38,15 +38,23 @@ Implementation status is complete for this phase. Typecheck, test, build and ext
 
 Implementation status is complete for this phase. Typecheck, test, build and external-consumer verification are tracked separately in CHECKLIST.md and must not be considered passed until executed.
 
-## Phase 3 — Detailed costing and subscription unit economics
+## Phase 3 — Detailed costing and subscription unit economics — implementation complete; verification pending
 
-- Model resource-level database, compute, storage, WAF/security, network, backup, monitoring, maintenance, support, licensing and custom cost lines.
-- Support fixed, per-subscriber, measured-unit and volume/graduated tiered cost drivers with explicit units and billing intervals.
-- Separate direct resource use from shared-pool allocation with reproducible allocation bases.
-- Separate cost of service from operating expenses; expose direct, allocated, fixed, variable, recurring and one-time totals.
-- Pass measured resource quantities into monthly projections and prevent silent zero-usage costing.
-- Apply recurring price adjustments to net MRR/ARR and profitability; keep one-time revenue and taxes separate.
-- Calculate cost per subscriber, gross profit/margin, contribution margin, operating profit/margin and break-even subscribers.
+- [x] Model database, compute, storage, WAF/security, network, backup, monitoring, maintenance, support, licensing and custom resource categories.
+- [x] Support fixed, per-subscriber, measured-unit and volume/graduated tiered cost drivers with explicit units and billing intervals.
+- [x] Define plan-total versus per-subscriber quantity scope without double counting.
+- [x] Separate direct resource use from shared-pool allocation and retain the amount, basis, numerator, denominator and share for auditability.
+- [x] Report zero-denominator shared allocations as incomplete rather than inventing a zero cost.
+- [x] Separate cost of service from operating expenses; expose direct, allocated, fixed, variable, recurring and one-time totals.
+- [x] Require every configured measured quantity in estimates and monthly projections; missing measurements fail rather than silently defaulting to zero.
+- [x] Scope fixed/percentage discounts and surcharges to recurring, one-time or all quote amounts; allocate all-scope adjustments pro rata and preserve the split on the quote line.
+- [x] Calculate net recurring MRR/ARR before taxes; keep net one-time revenue and taxes separate.
+- [x] Calculate cost per subscriber, recurring gross profit/margin, contribution profit/margin and operating profit/margin.
+- [x] Calculate break-even subscribers from explicit fixed and variable unit-economics assumptions, returning null for non-positive unit contribution.
+- [x] Cover resource costing, tier boundaries, recurring interval normalization, allocation, required measurements, scoped adjustments and monthly profitability with tests.
+- [x] Publish the costing guide and update the API reference, architecture, README, masterplan, checklist and roadmap.
+
+Phase 3 implementation scope is complete. Typecheck, Vitest, production build, external-consumer declarations/imports and independent review remain pending and are tracked separately in CHECKLIST.md. No passing verification result is implied.
 
 ## Phase 4 — Subscriber planning, churn and retention metrics
 

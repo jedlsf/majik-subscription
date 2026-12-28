@@ -144,4 +144,41 @@ describe("MajikSubscription", () => {
     expect(MajikSubscription.parseFromJSON(JSON.stringify(snapshot)).getPriceQuote().total.toMajor()).toBe(500);
   });
 
+  it("exposes Phase 3 resource costing and unit-economics convenience methods", () => {
+    const plan = createMajikSubscription({
+      id: "unit-economics",
+      name: "Unit economics",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{ id: "base", name: "Base", kind: "fixed", amount: MajikMoney.fromMajor(100, "PHP") }]
+      },
+      costing: {
+        currency: "PHP",
+        components: [
+          { id: "hosting", name: "Hosting", kind: "fixed", category: "compute", treatment: "cost-of-service", charge: "recurring", interval: { unit: "month", count: 1 }, unitCost: MajikMoney.fromMajor(100, "PHP") },
+          { id: "support", name: "Support", kind: "per-subscriber", category: "support", treatment: "cost-of-service", charge: "recurring", interval: { unit: "month", count: 1 }, unitCost: MajikMoney.fromMajor(5, "PHP") },
+          { id: "monitoring", name: "Monitoring", kind: "fixed", category: "monitoring", treatment: "operating-expense", charge: "recurring", interval: { unit: "month", count: 1 }, unitCost: MajikMoney.fromMajor(10, "PHP") }
+        ]
+      },
+      planning: { forecasts: [{ month: "2027-04", activeSubscribers: 10 }] }
+    });
+
+    expect(plan.getCostOfService({ subscribers: 10 })?.toMajor()).toBe(150);
+    expect(plan.getCostPerSubscriber({ subscribers: 10 })?.toMajor()).toBe(15);
+    expect(plan.getCostPerSubscriber()).toBeNull();
+    expect(plan.getGrossProfit("2027-04")?.toMajor()).toBe(850);
+    expect(plan.getGrossMargin("2027-04")).toBe(0.85);
+    expect(plan.getContributionProfit("2027-04")?.toMajor()).toBe(950);
+    expect(plan.getContributionMargin("2027-04")).toBe(0.95);
+    expect(plan.getOperatingProfit("2027-04")?.toMajor()).toBe(840);
+    expect(plan.getOperatingMargin("2027-04")).toBe(0.84);
+    expect(plan.getBreakEvenSubscribers({
+      fixedMonthlyCostOfService: MajikMoney.fromMajor(100, "PHP"),
+      monthlyRevenuePerSubscriber: MajikMoney.fromMajor(100, "PHP"),
+      variableMonthlyCostPerSubscriber: MajikMoney.fromMajor(5, "PHP")
+    })).toBe(2);
+  });
+
 });

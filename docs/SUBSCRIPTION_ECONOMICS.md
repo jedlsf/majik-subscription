@@ -231,22 +231,28 @@ The costing model and caller-defined quantity keys are declarative JSON data; ru
 
 Resolve the ambiguous forecast shape and pricing-adjustment semantics before publishing the V1 wire protocol. Once V1 is published, evolve those contracts through an explicit schema version/migration rather than silently changing them.
 
-## 9. Implementation acceptance criteria
+## 9. Phase 3 and Phase 4 acceptance criteria
 
-- A plan can itemize database, WAF, compute, storage, bandwidth, backup, monitoring, maintenance, support, licensing and custom resource costs.
-- Fixed, per-subscriber, measured-unit and volume/graduated tiered costs calculate deterministically.
-- Costs can be recurring or one-time and normalize correctly from their declared intervals.
-- Per-plan total quantities and per-subscriber quantities are not confused or double-counted.
-- Direct resources and shared pools produce transparent allocation lines with reproducible bases.
-- Cost-of-service and operating-expense values remain separate in every projection.
-- Monthly projection passes measured resource usage and shared-pool inputs into the cost engine.
-- Recurring discounts/surcharges affect net MRR and gross margin; taxes and one-time revenue do not inflate MRR.
-- Logo churn is derived from opening subscribers and churned counts with a documented denominator.
-- GRR, NRR, revenue churn, ARPU and simplified LTV calculations match the formulas above.
-- Zero denominators and non-positive contribution return explicit null/undefined results.
-- All monetary calculations use MajikMoney and reject cross-currency inputs.
-- The package exposes quick methods plus one consolidated metrics result.
-- Tests cover rounding, zero usage, zero subscribers, negative margins, one-time lines, mixed recurring/one-time adjustments, shared-pool allocation, tier boundaries, currency mismatch and all metric formulas.
+### Phase 3 — implemented
+
+- [x] A plan can itemize database, WAF, compute, storage, bandwidth, backup, monitoring, maintenance, support, licensing and custom resource costs.
+- [x] Fixed, per-subscriber, measured-unit and volume/graduated tiered costs calculate deterministically.
+- [x] Costs can be recurring or one-time and normalize correctly from their declared intervals.
+- [x] Per-plan total quantities and per-subscriber quantities are not confused or double-counted.
+- [x] Direct resources and shared pools produce transparent allocation lines with reproducible bases.
+- [x] Cost-of-service and operating-expense values remain separate in every projection.
+- [x] Monthly projection passes explicit measured resource usage and shared-pool inputs into the cost engine.
+- [x] Recurring discounts/surcharges affect net MRR and gross margin; taxes and one-time revenue do not inflate MRR.
+- [x] Zero allocation denominators and non-positive break-even contribution return explicit incomplete/null results.
+- [x] All monetary calculations use MajikMoney and reject cross-currency inputs.
+- [x] Tests cover measured quantities, recurring intervals, one-time lines, mixed recurring/one-time adjustments, shared-pool allocation, tier boundaries and currency mismatch.
+
+### Phase 4 — planned
+
+- [ ] Logo churn is derived from opening subscribers and churned counts with a documented denominator.
+- [ ] GRR, NRR, revenue churn, ARPU and simplified LTV calculations match the formulas above.
+- [ ] The package exposes a consolidated subscriber metrics result in addition to focused helper methods.
+- [ ] Tests cover subscriber movement, churn, retention and all aggregate metric formulas.
 
 ## 10. Scope that remains outside MajikSubscription
 

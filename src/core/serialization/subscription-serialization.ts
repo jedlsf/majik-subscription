@@ -1,1 +1,5 @@
-export { serializeSubscriptionData, deserializeSubscriptionData, cloneSubscriptionData } from "../utils/subscription-data.js";
+export {
+  serializeSubscriptionData,
+  deserializeSubscriptionData,
+  cloneSubscriptionData,
+} from "../utils/subscription-data.js";

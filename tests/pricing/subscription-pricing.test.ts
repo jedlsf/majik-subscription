@@ -269,4 +269,36 @@ describe("subscription pricing", () => {
       components: [{ id: "base", name: "Base", kind: "fixed", amount: usd(100) }]
     })).toThrow(/currency/i);
   });
+  it("scopes adjustments to recurring or one-time revenue and allocates all-scope adjustments pro rata", () => {
+    const quote = quoteSubscriptionPricing({
+      currency: "PHP", interval: { unit: "month", count: 1 },
+      components: [
+        { id: "monthly", name: "Monthly", kind: "fixed", amount: php(100) },
+        { id: "setup", name: "Setup", kind: "fixed", amount: php(500), charge: "one-time" }
+      ],
+      adjustments: [
+        { id: "recurring-promo", name: "Recurring promo", kind: "percentage", direction: "discount", rate: 0.1, scope: "recurring" },
+        { id: "setup-promo", name: "Setup promo", kind: "fixed", direction: "discount", amount: php(20), scope: "one-time" },
+        { id: "all-scope", name: "All-scope discount", kind: "fixed", direction: "discount", amount: php(60), scope: "all" },
+        { id: "setup-fee", name: "Setup surcharge", kind: "fixed", direction: "surcharge", amount: php(10), scope: "one-time" }
+      ]
+    });
+    const allocated = quote.lines.find(line => line.id === "all-scope");
+    expect(allocated?.recurringAmount?.toMajor()).toBe(10);
+    expect(allocated?.oneTimeAmount?.toMajor()).toBe(50);
+    expect(quote.recurringTotal.toMajor()).toBe(100);
+    expect(quote.oneTimeTotal.toMajor()).toBe(500);
+    expect(quote.netRecurringTotal.toMajor()).toBe(80);
+    expect(quote.netOneTimeTotal.toMajor()).toBe(440);
+    expect(quote.total.toMajor()).toBe(520);
+  });
+
+  it("rejects a scoped discount that exceeds its selected charge class", () => {
+    expect(() => quoteSubscriptionPricing({
+      currency: "PHP", interval: { unit: "month", count: 1 },
+      components: [{ id: "monthly", name: "Monthly", kind: "fixed", amount: php(10) }],
+      adjustments: [{ id: "setup-discount", name: "Setup discount", kind: "fixed", direction: "discount", amount: php(11), scope: "one-time" }]
+    })).toThrow(/cannot exceed their recurring or one-time/i);
+  });
+
 });

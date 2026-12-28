@@ -1,1 +1,5 @@
-export { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./subscription-pricing.js";
+export {
+  normalizeSubscriptionPricing,
+  quoteSubscriptionPricing,
+  toMonthlyRecurringRevenue,
+} from "./subscription-pricing.js";

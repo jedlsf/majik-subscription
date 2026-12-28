@@ -1,1 +1,6 @@
-export { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionGrossMargin } from "./subscription-costing.js";
+export {
+  normalizeSubscriptionCosting,
+  estimateSubscriptionCosting,
+  calculateSubscriptionGrossMargin,
+  calculateSubscriptionCostPerSubscriber,
+} from "./subscription-costing.js";

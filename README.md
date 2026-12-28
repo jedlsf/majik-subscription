@@ -14,15 +14,15 @@ It extends [MajikSKU](https://github.com/jedlsf/majik-sku) directly and uses [Ma
 
 ## Install
 
-\`\`\`bash
+```bash
 npm install @thezelijah/majik-subscription @thezelijah/majik-money
-\`\`\`
+```
 
 MajikSKU is installed as a dependency.
 
 ## Quick start
 
-\`\`\`ts
+```ts
 import { MajikMoney } from "@thezelijah/majik-money";
 import { createMajikSubscription, SubscriptionType } from "@thezelijah/majik-subscription";
 
@@ -89,11 +89,11 @@ console.log("One-time:", quote.oneTimeTotal.format());
 console.log("Total:", quote.total.format());
 console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
-\`\`\`
+```
 
-## Implemented phases 0–2
+## Implemented phases 0–3
 
-The current implementation provides the MajikSKU-derived subscription-plan domain, modular commercial pricing and entitlement policy evaluation. Feature grants fail closed when disabled or unconfigured; seat decisions distinguish included allocations from optional hard caps; usage decisions calculate current-period allowances, capped rollover, remaining included units, overage and hard-maximum excess. The SDK returns pure decisions only. The consuming application owns authentication, authorization, usage metering, period resolution, persistence and atomic enforcement. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
+The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies and resource-level unit economics. Costing models itemize resource categories, explicit quantities and intervals, direct and shared costs, cost-of-service and operating expenses, with separate recurring and one-time totals. Monthly estimates require measured quantities, use net recurring price adjustments for MRR and profitability, and report incomplete shared allocations instead of inventing a zero cost. Phase 4 subscriber retention and aggregate metrics remain planned. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
 
 ## Capabilities
 
@@ -103,11 +103,11 @@ The current implementation provides the MajikSKU-derived subscription-plan domai
 | Billing terms | Day/week/month/year interval, trial, cancellation notice, proration and renewal defaults |
 | Pricing | Fixed, unit, usage, volume-tiered, graduated-tiered and extension components |
 | Add-ons | Optional/required, default and maximum quantities; multiple component lines |
-| Adjustments | Fixed and percentage discounts/surcharges; explicit tax amounts |
+| Adjustments | Fixed and percentage discounts/surcharges scoped to recurring, one-time or all quote amounts; explicit tax amounts |
 | Entitlements | Feature flags, seats, usage allowances, maximums and rollover |
-| Costing | Fixed, per-subscriber and per-unit delivery costs |
+| Costing | Resource categories, fixed/per-subscriber/measured/tiered rates, intervals, direct/shared allocation and cost classification |
 | Planning | Caller-supplied monthly active/new/churned subscriber assumptions |
-| Finance | MRR/ARR, one-time revenue, estimated costs, gross profit, margin and monthly projections |
+| Finance | Net MRR/ARR, recurring gross/contribution/operating profitability, one-time revenue/costs, break-even and monthly projections |
 
 #
 ## Entitlement decisions
@@ -137,13 +137,13 @@ The included allowance is distinct from a hard maximum. Usage above the included
 
 A volume tier chooses one rate and applies it to all measured units. A graduated schedule applies each rate only to units in that tier's band. Tier upper bounds must be strictly ascending and the final tier must be unbounded.
 
-Price components can be recurring or one-time. Add-ons contain one or more components. Percentage adjustments use fractional rates (0.1 means 10%) and are applied to the pre-tax quote subtotal. Tax amounts are supplied explicitly; the SDK does not infer tax rates or tax jurisdiction.
+Price components can be recurring or one-time. Add-ons contain one or more components. Percentage adjustments use fractional rates (0.1 means 10%). An adjustment can target recurring, one-time or all quote amounts; an all-scope adjustment is allocated pro rata across the pre-adjustment recurring and one-time subtotals. MRR uses the net recurring amount after recurring adjustments and before tax. Tax amounts are supplied explicitly; the SDK does not infer tax rates or tax jurisdiction.
 
 ### Custom price extensions
 
 Plans store a serializable extension key and JSON configuration. The consuming application supplies executable callbacks at quote time:
 
-\`\`\`ts
+```ts
 import {
   quoteSubscriptionPricing,
   type SubscriptionPricingExtensionRegistry
@@ -159,22 +159,36 @@ const customQuote = quoteSubscriptionPricing(
   { quantities: { custom: 100 } },
   extensions
 );
-\`\`\`
+```
 
 Callbacks are never stored in the plan or serialized JSON.
 
 ## Financial modelling
 
-Monthly recurring revenue is the recurring quote subtotal converted to a monthly equivalent. ARR is MRR multiplied by twelve. MRR and ARR exclude one-time charges, discounts, surcharges and taxes. Use the full quote when the actual payable amount matters.
+Monthly recurring revenue is the net recurring quote subtotal after recurring-scoped adjustments and the recurring share of all-scoped adjustments, converted to a monthly equivalent before tax. ARR is MRR multiplied by twelve. One-time revenue, one-time adjustments and tax remain separate and do not inflate MRR or ARR. Use the full quote when the actual payable amount matters.
 
 Provide subscriber forecasts and a costing model to derive monthly scenarios:
 
-\`\`\`ts
+```ts
 professional.setCosting({
   currency: "PHP",
   components: [
-    { id: "hosting", name: "Hosting", kind: "fixed", unitCost: php(1200) },
-    { id: "support", name: "Support", kind: "per-subscriber", unitCost: php(35) }
+    {
+      id: "hosting", name: "Hosting", kind: "fixed", category: "compute",
+      treatment: "cost-of-service", attribution: "direct", charge: "recurring",
+      interval: { unit: "month", count: 1 }, unitCost: php(1200)
+    },
+    {
+      id: "support", name: "Support", kind: "per-subscriber", category: "support",
+      treatment: "cost-of-service", charge: "recurring",
+      interval: { unit: "month", count: 1 }, unitCost: php(35)
+    },
+    {
+      id: "storage", name: "Object storage", kind: "measured-unit", category: "storage",
+      treatment: "cost-of-service", charge: "recurring",
+      interval: { unit: "month", count: 1 }, unitCost: php(12),
+      unit: "GB-month", quantityKey: "storage-gb", quantityScope: "plan"
+    }
   ]
 });
 
@@ -190,15 +204,21 @@ professional.setPlanning({
   ]
 });
 
-const january = professional.getMonthlyProjection("2027-01");
-console.log(january.mrr.format(), january.grossProfit.format());
-\`\`\`
+const january = professional.getMonthlyProjection("2027-01", {
+  costQuantities: { "storage-gb": 120 }
+});
+console.log(
+  january.mrr.format(),
+  january.costOfService.format(),
+  january.grossMargin
+);
+```
 
 Forecasts and financial outputs are estimates derived from caller-supplied assumptions. They are not accounting entries, actual receipts, tax computations or predictions.
 
 ## Architecture boundary
 
-MajikSubscription does not provide customer accounts, individual subscription agreements, payment collection, retries, invoices, refunds, billing schedulers, persistence, transactions, authentication, authorization, usage-event ingestion or tax determination.
+MajikSubscription does not provide customer accounts, individual subscription agreements, payment collection, retries, invoices, refunds, billing schedulers, persistence, transactions, authentication, authorization, usage-event ingestion, portfolio pool telemetry or tax determination. Measured quantities and period-specific shared-pool inputs must be supplied by the consuming application.
 
 A future customer-specific agreement should reference the plan ID and preserve an agreed price/entitlement snapshot. Keep that model separate from this reusable catalogue plan.
 
@@ -208,7 +228,7 @@ A future customer-specific agreement should reference the plan ID and preserve a
 | --- | --- |
 | @thezelijah/majik-subscription | Curated root API |
 | @thezelijah/majik-subscription/majik-subscription | Focused MajikSubscription domain API |
-| @thezelijah/majik-subscription/utils | Pure pricing/planning/cost utility facade |
+| @thezelijah/majik-subscription/utils | Pure pricing, planning, costing and finance helpers |
 | @thezelijah/majik-subscription/types | Public type facade |
 | @thezelijah/majik-subscription/enums | Classification and lifecycle constants |
 
@@ -220,6 +240,7 @@ Do not import internal src/core or dist/core implementation paths.
 - [API Reference](API_REFERENCE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Entitlements and Usage Policies](docs/ENTITLEMENTS.md)
+- [Resource Costing and Unit Economics](docs/COSTING.md)
 - [Subscription Economics Design](docs/SUBSCRIPTION_ECONOMICS.md) — resource-level costing, margins, churn and retention metric design
 - [Protocol V1](docs/PROTOCOL.md)
 - [Migration from 1.x](MIGRATION_GUIDE.md)

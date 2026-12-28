@@ -9,16 +9,16 @@ import type { SubscriptionPricing, SubscriptionPriceQuote, SubscriptionPriceQuot
 import type { SubscriptionCosting, SubscriptionCostEstimate, SubscriptionCostEstimateInput } from "./contracts/subscription-costing.js";
 import type { SubscriptionEntitlements, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageAllowanceEvaluation, SubscriptionUsageEvaluationInput } from "./contracts/subscription-entitlements.js";
 import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
-import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput } from "./contracts/subscription-finance.js";
+import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, SubscriptionBreakEvenInput } from "./contracts/subscription-finance.js";
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
 import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
 import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
 import { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "./entitlements/subscription-entitlements.js";
-import { normalizeSubscriptionCosting, estimateSubscriptionCosting } from "./costing/subscription-costing.js";
+import { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionCostPerSubscriber } from "./costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "./planning/subscription-planning.js";
-import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection } from "./finance/subscription-finance.js";
+import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection, calculateSubscriptionBreakEvenSubscribers } from "./finance/subscription-finance.js";
 import { validateSubscription } from "./validation/subscription-validation.js";
 
 function ownData(record:object,key:string):unknown {
@@ -176,14 +176,61 @@ export class MajikSubscription<
     return this.getMRR(input,extensions).multiply(12);
   }
 
-  /** Calculate plan delivery costs from explicit subscriber and usage assumptions. */
+  /** Calculate a detailed resource cost estimate from explicit subscriber, usage and shared-pool assumptions. */
   getCostEstimate(input:SubscriptionCostEstimateInput={}):SubscriptionCostEstimate {
     this.assertValid();return estimateSubscriptionCosting(this.metadata.costing,input);
+  }
+
+  /** Return cost-of-service across recurring monthly equivalents and one-time cost lines, or null for an incomplete allocation. */
+  getCostOfService(input:SubscriptionCostEstimateInput={}):MajikMoney|null {
+    const estimate=this.getCostEstimate(input);
+    return estimate.complete?estimate.costOfServiceTotal:null;
+  }
+
+  /** Return recurring cost of service per active subscriber, or null for a zero/incomplete basis. */
+  getCostPerSubscriber(input:SubscriptionCostEstimateInput={}):MajikMoney|null {
+    const estimate=this.getCostEstimate(input);
+    return calculateSubscriptionCostPerSubscriber(estimate,input.subscribers??0);
   }
 
   /** Derive one monthly financial estimate from a stored forecast and explicit adjustments. */
   getMonthlyProjection(period:string,input:SubscriptionMonthlyProjectionInput={}):SubscriptionMonthlyProjection {
     this.assertValid();return calculateSubscriptionMonthlyProjection(period,getSubscriptionForecast(this.metadata.planning,period),this.metadata.pricing,this.metadata.costing,input);
+  }
+
+  /** Return recurring gross profit for a stored forecast month. */
+  getGrossProfit(period:string,input:SubscriptionMonthlyProjectionInput={}):MajikMoney|null {
+    return this.getMonthlyProjection(period,input).grossProfit;
+  }
+
+  /** Return recurring gross margin; null marks zero revenue or incomplete shared allocations. */
+  getGrossMargin(period:string,input:SubscriptionMonthlyProjectionInput={}):number|null {
+    return this.getMonthlyProjection(period,input).grossMargin;
+  }
+
+  /** Return recurring contribution profit after variable cost-of-service. */
+  getContributionProfit(period:string,input:SubscriptionMonthlyProjectionInput={}):MajikMoney|null {
+    return this.getMonthlyProjection(period,input).contributionProfit;
+  }
+
+  /** Return recurring contribution margin; null marks zero revenue or incomplete allocations. */
+  getContributionMargin(period:string,input:SubscriptionMonthlyProjectionInput={}):number|null {
+    return this.getMonthlyProjection(period,input).contributionMargin;
+  }
+
+  /** Return recurring operating profit after cost-of-service and operating expenses. */
+  getOperatingProfit(period:string,input:SubscriptionMonthlyProjectionInput={}):MajikMoney|null {
+    return this.getMonthlyProjection(period,input).operatingProfit;
+  }
+
+  /** Return recurring operating margin; null marks zero revenue or incomplete allocations. */
+  getOperatingMargin(period:string,input:SubscriptionMonthlyProjectionInput={}):number|null {
+    return this.getMonthlyProjection(period,input).operatingMargin;
+  }
+
+  /** Calculate break-even active subscribers from explicit monthly unit-economics assumptions. */
+  getBreakEvenSubscribers(input:SubscriptionBreakEvenInput):number|null {
+    this.assertValid();return calculateSubscriptionBreakEvenSubscribers(input);
   }
 
   /** Return the shared MajikSKU JSON projection with subscription-typed metadata. */
