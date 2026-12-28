@@ -87,6 +87,19 @@ describe("MajikSubscription final security hardening", () => {
     })).toThrow(/three-character ISO currency code/i);
   });
 
+  it("fails closed when hostile Proxy reflection throws", () => {
+    let ownKeysTrapCalls = 0;
+    const hostile = new Proxy({}, {
+      ownKeys() {
+        ownKeysTrapCalls += 1;
+        throw new Error("hostile reflection trap");
+      },
+    });
+
+    expect(() => cloneSubscriptionData(hostile)).toThrow(/unreadable properties/i);
+    expect(ownKeysTrapCalls).toBe(1);
+  });
+
   it("applies the UTF-8 payload limit before parsing multibyte JSON input", () => {
     // The UTF-16 code-unit length remains below the byte limit, but UTF-8 exceeds it.
     const multibyteInput = "😀".repeat(600_000);

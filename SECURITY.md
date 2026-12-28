@@ -33,6 +33,8 @@ The current hardening pass applies the following limits to subscription-owned da
 | Aggregate visited nodes | 50,000 |
 | Own properties per object | 512 |
 | Entries per array | 512 |
+| MajikMoney DTO amount text | 256 characters |
+| MajikMoney currency code | 3 characters |
 | Explicit migration steps | 32 |
 
 The shared data traversal counts encoded JSON tokens (including keys and structural punctuation), not only the JavaScript string length. String input is checked for UTF-8 size before JSON parsing. The graph walker rejects accessors, symbol keys, sparse arrays, extra array properties, circular references, non-finite numbers, unsupported value types and non-plain object prototypes. Canonical MajikMoney DTOs are validated before rehydration.
