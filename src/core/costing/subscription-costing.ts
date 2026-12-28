@@ -1,5 +1,6 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
+import { MAJIK_SUBSCRIPTION_DATA_LIMITS } from "../utils/subscription-data.js";
 import type {
   SubscriptionCostAllocationBasis,
   SubscriptionCostBehavior,
@@ -15,7 +16,10 @@ import type {
   SubscriptionSharedCostPoolInput,
 } from "../contracts/subscription-costing.js";
 import { toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
-import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  cloneSubscriptionData,
+  readSubscriptionOwnDataProperties,
+} from "../utils/subscription-data.js";
 import {
   failSubscriptionValidation as fail,
   assertSubscriptionRecord,
@@ -359,12 +363,11 @@ export function normalizeSubscriptionCosting(
 function estimateInputSnapshot(
   value: SubscriptionCostEstimateInput,
 ): DataRecord {
-  const source = record(value, "cost estimate input", [
-    "subscribers",
-    "newSubscribers",
-    "quantities",
-    "sharedPools",
-  ]);
+  const source = readSubscriptionOwnDataProperties(
+    value,
+    "cost estimate input",
+    ["subscribers", "newSubscribers", "quantities", "sharedPools"],
+  );
   const prototype = Object.getPrototypeOf(source);
   if (prototype !== Object.prototype && prototype !== null)
     fail("cost estimate input", "must be a plain object.");
@@ -381,13 +384,26 @@ function estimateInputSnapshot(
     if (descriptor.value === undefined) continue;
     if (key === "sharedPools") {
       const pools = record(descriptor.value, "cost estimate input.sharedPools");
+      let poolIds: PropertyKey[];
+      try { poolIds = Reflect.ownKeys(pools); }
+      catch { fail("cost estimate input.sharedPools", "contains unreadable properties."); }
+      if (poolIds.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
+        throw new RangeError("cost estimate input.sharedPools exceeds the object property limit.");
+      }
       const safePools: DataRecord = Object.create(null) as DataRecord;
-      for (const poolId of Reflect.ownKeys(pools)) {
+      for (const poolId of poolIds) {
         if (typeof poolId !== "string")
           fail(
             "cost estimate input.sharedPools",
             "cannot contain symbol keys.",
           );
+        if (poolId.length === 0 || poolId.length > MAJIK_SUBSCRIPTION_LIMITS.idLength) {
+          fail(
+            "cost estimate input.sharedPools",
+            "pool IDs must be non-empty and within " +
+              MAJIK_SUBSCRIPTION_LIMITS.idLength + " characters.",
+          );
+        }
         const poolDescriptor = Object.getOwnPropertyDescriptor(pools, poolId);
         if (
           !poolDescriptor ||
@@ -398,18 +414,19 @@ function estimateInputSnapshot(
             "cost estimate input.sharedPools." + poolId,
             "must be an enumerable own data property.",
           );
-        const pool = record(
-          poolDescriptor.value,
-          "cost estimate input.sharedPools." + poolId,
-          ["amount", "interval", "numerator", "denominator"],
-        );
+        const poolPath = "cost estimate input.sharedPools." + poolId;
+        const pool = record(poolDescriptor.value, poolPath);
+        let poolFields: PropertyKey[];
+        try { poolFields = Reflect.ownKeys(pool); }
+        catch { fail(poolPath, "contains unreadable properties."); }
+        const allowedPoolFields = new Set(["amount", "interval", "numerator", "denominator"]);
+        if (poolFields.length > allowedPoolFields.size) {
+          fail(poolPath, "contains too many properties.");
+        }
         const safePool: DataRecord = Object.create(null) as DataRecord;
-        for (const field of Reflect.ownKeys(pool)) {
-          if (typeof field !== "string")
-            fail(
-              "cost estimate input.sharedPools." + poolId,
-              "cannot contain symbol keys.",
-            );
+        for (const field of poolFields) {
+          if (typeof field !== "string" || !allowedPoolFields.has(field))
+            fail(poolPath + "." + String(field), "is not a supported property.");
           const fieldDescriptor = Object.getOwnPropertyDescriptor(pool, field);
           if (
             !fieldDescriptor ||
@@ -885,6 +902,28 @@ export function calculateSubscriptionCostPerSubscriber(
   ) {
     throw new TypeError("subscribers must be finite and non-negative.");
   }
-  if (!estimate.complete || subscribers === 0) return null;
-  return estimate.recurringCostOfServiceTotal.multiply(1 / subscribers);
+  const snapshot = record(
+    cloneSubscriptionData(estimate, "cost estimate"),
+    "cost estimate",
+    [
+      "currency", "lines", "complete", "unallocatedSharedLineIds",
+      "directTotal", "allocatedTotal", "costOfServiceTotal", "operatingExpenseTotal",
+      "fixedTotal", "variableTotal", "recurringTotal", "oneTimeTotal",
+      "recurringCostOfServiceTotal", "recurringOperatingExpenseTotal",
+      "recurringFixedCostOfServiceTotal", "recurringVariableCostOfServiceTotal",
+      "oneTimeCostOfServiceTotal", "oneTimeOperatingExpenseTotal", "total"
+    ],
+  );
+  const total = snapshot.recurringCostOfServiceTotal;
+  if (!(total instanceof MajikMoney) || total.toMinorBigInt() < 0n) {
+    throw new TypeError("cost estimate recurring cost of service must be a non-negative MajikMoney value.");
+  }
+  if (typeof snapshot.currency !== "string" || snapshot.currency !== total.currency.code) {
+    throw new TypeError("cost estimate currency must match its recurring cost total.");
+  }
+  if (typeof snapshot.complete !== "boolean") {
+    throw new TypeError("cost estimate complete must be boolean.");
+  }
+  if (!snapshot.complete || subscribers === 0) return null;
+  return total.multiply(1 / subscribers);
 }

@@ -216,3 +216,10 @@ The npm package redesign is a breaking 2.0.0 release. The JSON envelope owns sch
 ## Initial PR deliverables
 
 MajikSKU-derived plan class and factory; modular pricing, add-ons, entitlements, costing, planning and finance; Money-aware validation and V1 serialization; public ESM facades and package configuration; focused tests; README, masterplan, checklist, roadmap, API, installation and migration guides; architecture/protocol docs, design record, execution plan and PR template.
+
+
+## Phase 7 — Security hardening boundary
+
+The final pre-release security pass extends the existing protocol and data-validation foundation without changing the V1 wire version. It applies the shared MajikSKU security limits to direct object graphs, adds aggregate UTF-8 byte accounting, protects detached serialization from inherited prototype hooks, enforces nested field allowlists and snapshots financial inputs before calculation. The adversarial regression suite targets these uncovered trust boundaries rather than duplicating the existing protocol fixture cases.
+
+Security hardening remains an input-validation and tamper-detection layer, not an authenticity system or JavaScript sandbox. Same-realm Proxy traps may execute during inspection, and successful parsing does not prove authorship, freshness or replay resistance. See [Security Policy](SECURITY.md) and [Protocol V1](docs/PROTOCOL.md). Typecheck, tests, production build, package verification and external-consumer checks must pass locally before release approval.

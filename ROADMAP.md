@@ -105,7 +105,20 @@ Phase 5 implementation scope is complete. Typecheck, Vitest, production build, n
 
 Phase 6 implementation is authored on the refactor branch. Typecheck, Vitest, production build, package export/consumer verification and independent review remain pending until executed locally; no passing result is implied.
 
-## Phase 7 — Separate customer agreement domain (future design)
+## Phase 7 — Final adversarial security hardening — implementation authored; verification pending
+
+- [x] Align direct object graph limits with the inherited MajikSKU security envelope.
+- [x] Enforce UTF-8 byte budgets before JSON parsing and during direct object cloning.
+- [x] Make detached records prototype-safe and shield serialized arrays from inherited `toJSON` hooks.
+- [x] Enforce exact nested V1 field allowlists and discriminated pricing variant shapes.
+- [x] Snapshot caller-owned finance/planning/cost inputs and revalidate mutable plan data before trust-sensitive operations.
+- [x] Add adversarial regression cases for prototype hijacking, constructor/prototype payload gadgets, nested unknown fields, mutable object tampering and getter attacks.
+- [ ] Run the new security tests and full `npm run check` locally.
+- [ ] Review results and residual same-realm JavaScript/Proxy and authenticity limitations before release.
+
+The implementation is under review on the security-hardening branch. Tests are authored but execution remains pending; this phase is not considered verified until the full local check passes.
+
+## Phase 8 — Separate customer agreement domain (future design)
 
 Potential future scope, intentionally excluded from this plan SDK:
 - Customer-specific subscription agreement identity.

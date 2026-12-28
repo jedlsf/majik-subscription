@@ -73,12 +73,35 @@ export function assertSubscriptionV1Envelope(
     ],
   );
 
+  readSubscriptionOwnDataProperties(
+    metadata.description,
+    "subscription JSON.metadata.description",
+    ["text", "html", "seo"],
+    ["text"],
+  );
+
+  readSubscriptionOwnDataProperties(
+    metadata.billing,
+    "subscription JSON.metadata.billing",
+    ["interval", "trialDays", "cancellationNoticeDays", "proration", "autoRenewByDefault"],
+    ["interval", "proration", "autoRenewByDefault"],
+  );
+
   const settings = readSubscriptionOwnDataProperties(
     root.settings,
     "subscription JSON.settings",
     SUBSCRIPTION_V1_SETTINGS_KEYS,
     ["status", "visibility"],
   );
+
+  if (settings.system !== undefined) {
+    readSubscriptionOwnDataProperties(
+      settings.system,
+      "subscription JSON.settings.system",
+      ["isRestricted", "restrictedUntil"],
+      ["isRestricted"],
+    );
+  }
 
   if (
     root.category !== metadata.category ||

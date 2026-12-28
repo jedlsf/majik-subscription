@@ -5,11 +5,13 @@ import type {
   SubscriptionSubscriberMovement,
 } from "../contracts/subscription-planning.js";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
-import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  cloneSubscriptionData,
+  readSubscriptionOwnDataProperties
+} from "../utils/subscription-data.js";
 import {
   assertSubscriptionMonth,
   assertSubscriptionQuantity,
-  assertSubscriptionRecord,
 } from "../utils/subscription-validation.js";
 
 function month(value: unknown): SubscriptionMonth {
@@ -28,9 +30,19 @@ function normalizeForecast(
   value: unknown,
   index: number,
 ): SubscriptionMonthlyForecast {
-  const entry = assertSubscriptionRecord(
-    value,
+  const entry = readSubscriptionOwnDataProperties(
+    cloneSubscriptionData(value, "planning.forecasts[" + index + "]"),
     "planning.forecasts[" + index + "]",
+    [
+      "month",
+      "startingSubscribers",
+      "newSubscribers",
+      "churnedSubscribers",
+      "activeSubscribers",
+      "averageActiveSubscribers",
+      "expectedChurnRate"
+    ],
+    ["month"]
   ) as unknown as SubscriptionMonthlyForecast;
   const path = "planning.forecasts[" + index + "]";
   const period = month(entry.month);
@@ -137,12 +149,14 @@ function normalizeForecast(
 export function normalizeSubscriptionPlanning(
   value: unknown,
 ): SubscriptionPlanning {
-  const input = cloneSubscriptionData(
-    value,
+  const snapshot = cloneSubscriptionData(value, "planning");
+  const input = readSubscriptionOwnDataProperties(
+    snapshot,
     "planning",
-  ) as SubscriptionPlanning;
+    ["forecasts"],
+    ["forecasts"]
+  ) as unknown as SubscriptionPlanning;
   if (
-    !input ||
     !Array.isArray(input.forecasts) ||
     input.forecasts.length > MAJIK_SUBSCRIPTION_LIMITS.forecasts
   ) {
@@ -211,10 +225,12 @@ export function setSubscriptionForecast(
   planning: SubscriptionPlanning,
   entry: SubscriptionMonthlyForecast,
 ): SubscriptionPlanning {
+  const current = normalizeSubscriptionPlanning(planning);
+  const next = normalizeForecast(entry, 0);
   return normalizeSubscriptionPlanning({
     forecasts: [
-      ...planning.forecasts.filter((value) => value.month !== entry.month),
-      entry,
+      ...current.forecasts.filter((value) => value.month !== next.month),
+      next,
     ],
   });
 }

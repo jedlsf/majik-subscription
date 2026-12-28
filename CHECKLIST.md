@@ -108,6 +108,20 @@
 - [x] Parsing a typed in-memory toJSON projection preserves live MajikMoney instances.
 - [x] Runtime extension callbacks excluded from JSON.
 
+## Final security hardening — Phase 7
+
+- [x] Align subscription-owned property, array and forecast limits with the shared MajikSKU data envelope.
+- [x] Enforce the 2 MiB UTF-8 limit before parsing JSON text and across direct object-graph cloning.
+- [x] Count aggregate encoded graph bytes, visited nodes and nesting depth during descriptor-safe traversal.
+- [x] Use null-prototype detached records and serialization-shielded arrays/DTOs.
+- [x] Reject unknown nested description, billing, interval, system, pricing-variant and forecast fields.
+- [x] Snapshot financial, planning and cost-estimate inputs before calculation.
+- [x] Revalidate detached metadata/settings and preflight plan instance descriptors before inherited SKU validation.
+- [x] Add dedicated adversarial tests for prototype serialization hijacking, constructor/prototype payloads, nested schema smuggling, direct-object limits, financial accessors and post-construction tampering.
+- [ ] Run the dedicated security suite and the complete Vitest suite in the dependency-installed checkout.
+- [ ] Run typecheck, production build, npm package verification and external consumer verification after security changes.
+- [ ] Review the documented same-realm Proxy, authenticity, replay and mutable-catalogue limitations.
+
 ## Tests and docs
 
 - [x] Pricing tests for fixed, unit, usage rounding, volume, graduated tiers, add-ons, adjustments, taxes, extensions and currency behavior.

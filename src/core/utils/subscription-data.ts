@@ -1,10 +1,17 @@
 import { MajikMoney } from "@thezelijah/majik-money";
+import {
+  MAJIK_SKU_SECURITY_LIMITS,
+  utf8ByteLength,
+} from "@thezelijah/majik-sku";
 
 export const MAJIK_SUBSCRIPTION_DATA_LIMITS = Object.freeze({
   nodes: 50_000,
   depth: 32,
-  properties: 1_000,
-  arrayEntries: 10_000,
+  properties: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
+  arrayEntries: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
+  aggregatePayloadBytes: MAJIK_SKU_SECURITY_LIMITS.aggregatePayloadBytes,
+  moneyAmountCharacters: 256,
+  currencyCodeCharacters: 3,
   migrations: 32,
 } as const);
 
@@ -73,6 +80,16 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   ) {
     fail(path, "Money value is malformed (invalid MajikMoney DTO).");
   }
+  if (amount.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters) {
+    throw new RangeError(
+      path + ".amount exceeds the maximum of " +
+      MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters +
+      " characters for a MajikMoney DTO.",
+    );
+  }
+  if (currency.length !== MAJIK_SUBSCRIPTION_DATA_LIMITS.currencyCodeCharacters) {
+    fail(path + ".currency", "must be a three-character ISO currency code.");
+  }
   let restored: MajikMoney;
   try {
     restored = MajikMoney.parseFromJSON({
@@ -94,7 +111,10 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   ) {
     fail(path, "is not in canonical form as a MajikMoney DTO.");
   }
-  return { __type: "MajikMoney", amount, currency };
+  return Object.assign(
+    Object.create(null) as Record<string, unknown>,
+    { __type: "MajikMoney", amount, currency },
+  ) as MoneyDTO;
 }
 
 function moneyDTO(value: MajikMoney, path: string): MoneyDTO {
@@ -107,33 +127,59 @@ function moneyDTO(value: MajikMoney, path: string): MoneyDTO {
   return readMoneyDTO(dto, path);
 }
 
-function transformSubscriptionData<T>(
-  value: T,
-  mode: DataMode,
-  field: string,
-): T {
+function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): T {
   const ancestors = new WeakSet<object>();
   let nodes = 0;
+  let aggregateBytes = 0;
+
+  const addBytes = (count: number, path: string): void => {
+    aggregateBytes += count;
+    if (aggregateBytes > MAJIK_SUBSCRIPTION_DATA_LIMITS.aggregatePayloadBytes) {
+      throw new RangeError(
+        path + " exceeds the maximum aggregate data size of " +
+        MAJIK_SUBSCRIPTION_DATA_LIMITS.aggregatePayloadBytes + " UTF-8 JSON bytes."
+      );
+    }
+  };
+
+  const addStringToken = (input: string, path: string): void => {
+    const token = JSON.stringify(input);
+    if (typeof token !== "string") fail(path, "could not be encoded as JSON.");
+    addBytes(utf8ByteLength(token), path);
+  };
+
+  const addMoneyToken = (dto: MoneyDTO, path: string): void => {
+    const type = JSON.stringify(dto.__type);
+    const amount = JSON.stringify(dto.amount);
+    const currency = JSON.stringify(dto.currency);
+    addBytes(
+      utf8ByteLength('{"__type":' + type + ',"amount":' + amount + ',"currency":' + currency + '}'),
+      path
+    );
+  };
 
   const visit = (input: unknown, path: string, depth: number): unknown => {
     nodes += 1;
-    if (
-      nodes > MAJIK_SUBSCRIPTION_DATA_LIMITS.nodes ||
-      depth > MAJIK_SUBSCRIPTION_DATA_LIMITS.depth
-    ) {
-      throw new RangeError(
-        path + " exceeds the subscription data graph limit.",
-      );
+    if (nodes > MAJIK_SUBSCRIPTION_DATA_LIMITS.nodes || depth > MAJIK_SUBSCRIPTION_DATA_LIMITS.depth) {
+      throw new RangeError(path + " exceeds the subscription data graph limit.");
     }
-    if (
-      input === null ||
-      typeof input === "string" ||
-      typeof input === "boolean"
-    )
+    if (input === null) {
+      addBytes(4, path);
+      return null;
+    }
+    if (typeof input === "string") {
+      addStringToken(input, path);
       return input;
+    }
+    if (typeof input === "boolean") {
+      addBytes(input ? 4 : 5, path);
+      return input;
+    }
     if (typeof input === "number") {
-      if (!Number.isFinite(input))
-        fail(path, "must contain only finite numbers.");
+      if (!Number.isFinite(input)) fail(path, "must contain only finite numbers.");
+      const token = JSON.stringify(input);
+      if (typeof token !== "string") fail(path, "could not be encoded as JSON.");
+      addBytes(utf8ByteLength(token), path);
       return input;
     }
     if (input === undefined || typeof input !== "object") {
@@ -141,82 +187,75 @@ function transformSubscriptionData<T>(
     }
 
     let isMoney = false;
-    try {
-      isMoney = input instanceof MajikMoney;
-    } catch {
-      fail(path, "cannot be inspected safely.");
-    }
+    try { isMoney = input instanceof MajikMoney; }
+    catch { fail(path, "cannot be inspected safely."); }
     if (isMoney) {
       const dto = moneyDTO(input as MajikMoney, path);
+      addMoneyToken(dto, path);
       return mode === "serialize" ? dto : input;
     }
 
     if (mode === "deserialize" && isSubscriptionPlainRecord(input)) {
-      const marker = Object.getOwnPropertyDescriptor(input, "__type");
-      if (
-        marker !== undefined &&
-        "value" in marker &&
-        marker.value === "MajikMoney"
-      ) {
+      let marker: PropertyDescriptor | undefined;
+      try { marker = Object.getOwnPropertyDescriptor(input, "__type"); }
+      catch { fail(path + ".__type", "cannot be inspected safely."); }
+      if (marker !== undefined && "value" in marker && marker.value === "MajikMoney") {
         const dto = readMoneyDTO(input, path);
-        return MajikMoney.parseFromJSON(dto);
+        addMoneyToken(dto, path);
+        return MajikMoney.parseFromJSON({
+          __type: dto.__type,
+          amount: dto.amount,
+          currency: dto.currency,
+        });
       }
     }
 
-    if (ancestors.has(input))
-      fail(path, "must not contain circular references.");
+    if (ancestors.has(input)) fail(path, "must not contain circular references.");
     ancestors.add(input);
     try {
-      let keys: PropertyKey[];
-      try {
-        keys = Reflect.ownKeys(input);
-      } catch {
-        fail(path, "contains unreadable properties.");
-      }
-
       let isArray = false;
-      try {
-        isArray = Array.isArray(input);
-      } catch {
-        fail(path, "cannot be inspected safely.");
-      }
+      try { isArray = Array.isArray(input); }
+      catch { fail(path, "cannot be inspected safely."); }
+
       if (isArray) {
         const array = input as unknown[];
-        const lengthDescriptor = ownDescriptor(
-          array,
-          "length",
-          path + ".length",
-          false,
-        );
+        const lengthDescriptor = ownDescriptor(array, "length", path + ".length", false);
         const length: unknown = lengthDescriptor.value;
-        if (
-          typeof length !== "number" ||
-          !Number.isSafeInteger(length) ||
-          length < 0 ||
-          length > MAJIK_SUBSCRIPTION_DATA_LIMITS.arrayEntries
-        ) {
+        if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
+          length > MAJIK_SUBSCRIPTION_DATA_LIMITS.arrayEntries) {
           throw new RangeError(path + " exceeds the supported array length.");
         }
-        if (keys.length !== length + 1)
+        let keys: PropertyKey[];
+        try { keys = Reflect.ownKeys(array); }
+        catch { fail(path, "contains unreadable properties."); }
+
+        const hasSafeToJSON = keys.includes("toJSON");
+        if (hasSafeToJSON) {
+          const descriptor = ownDescriptor(array, "toJSON", path + ".toJSON", false);
+          if (descriptor.enumerable || descriptor.value !== undefined) {
+            fail(path + ".toJSON", "is not a supported array property.");
+          }
+        }
+        if (keys.length !== length + 1 + (hasSafeToJSON ? 1 : 0)) {
           fail(path, "must be a dense array without additional properties.");
+        }
+
+        addBytes(2, path);
         const output: unknown[] = [];
+        Object.defineProperty(output, "toJSON", {
+          value: undefined,
+          enumerable: false,
+          configurable: false,
+          writable: false
+        });
         for (let index = 0; index < length; index += 1) {
-          const descriptor = ownDescriptor(
-            array,
-            String(index),
-            path + "[" + index + "]",
-          );
-          output.push(
-            visit(descriptor.value, path + "[" + index + "]", depth + 1),
-          );
+          if (index > 0) addBytes(1, path);
+          const descriptor = ownDescriptor(array, String(index), path + "[" + index + "]");
+          output[index] = visit(descriptor.value, path + "[" + index + "]", depth + 1);
         }
         for (const key of keys) {
-          if (key === "length") continue;
-          if (
-            typeof key !== "string" ||
-            !/^(0|[1-9][0-9]*)$/.test(key) ||
-            Number(key) >= length
-          ) {
+          if (key === "length" || key === "toJSON") continue;
+          if (typeof key !== "string" || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= length) {
             fail(path, "contains an unsupported array property.");
           }
         }
@@ -224,25 +263,31 @@ function transformSubscriptionData<T>(
       }
 
       if (!isSubscriptionPlainRecord(input)) {
-        fail(
-          path,
-          "must contain only plain objects, arrays, primitives or MajikMoney values.",
-        );
+        fail(path, "must contain only plain objects, arrays, primitives or MajikMoney values.");
       }
+      let keys: PropertyKey[];
+      try { keys = Reflect.ownKeys(input); }
+      catch { fail(path, "contains unreadable properties."); }
       if (keys.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
         throw new RangeError(path + " exceeds the object property limit.");
       }
-      const output: Record<string, unknown> = {};
+
+      addBytes(2, path);
+      const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      let included = 0;
       for (const key of keys) {
-        if (typeof key !== "string")
-          fail(path, "cannot contain symbol properties.");
+        if (typeof key !== "string") fail(path, "cannot contain symbol properties.");
         const descriptor = ownDescriptor(input, key, path + "." + key);
+        if (included > 0) addBytes(1, path);
+        addStringToken(key, path + " property name");
+        addBytes(1, path + "." + key);
         Object.defineProperty(output, key, {
           value: visit(descriptor.value, path + "." + key, depth + 1),
           enumerable: true,
           configurable: true,
-          writable: true,
+          writable: true
         });
+        included += 1;
       }
       return output;
     } finally {
@@ -290,7 +335,8 @@ export function mergeSubscriptionData<T extends object>(
   if (!isSubscriptionPlainRecord(left) || !isSubscriptionPlainRecord(right)) {
     throw new TypeError(field + " must be a plain object.");
   }
-  return { ...left, ...right } as T;
+  const output = Object.assign(Object.create(null) as Record<string, unknown>, left, right);
+  return output as T;
 }
 
 /** Read one own enumerable data property without invoking an accessor. */
@@ -338,6 +384,12 @@ export function readSubscriptionOwnDataProperties(
   } catch {
     throw new TypeError(field + " contains unreadable properties.");
   }
+  if (keys.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
+    throw new RangeError(
+      field + " exceeds the object property limit of " +
+      MAJIK_SUBSCRIPTION_DATA_LIMITS.properties + ".",
+    );
+  }
   const allowed = new Set(allowedKeys);
   for (const key of keys) {
     if (typeof key !== "string" || !allowed.has(key)) {
@@ -348,7 +400,7 @@ export function readSubscriptionOwnDataProperties(
   }
   if (keys.length > allowedKeys.length)
     throw new TypeError(field + " contains too many properties.");
-  const output: Record<string, unknown> = {};
+  const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const key of keys) {
     const descriptor = ownDescriptor(value, key, field + "." + String(key));
     Object.defineProperty(output, key, {
@@ -380,10 +432,8 @@ export function readBoundedSubscriptionArrayEntries(
   }
   if (!array) throw new TypeError(field + " must be an array.");
   const source = value as object;
-  let keys: PropertyKey[];
   let lengthDescriptor: PropertyDescriptor | undefined;
   try {
-    keys = Reflect.ownKeys(source);
     lengthDescriptor = Object.getOwnPropertyDescriptor(source, "length");
   } catch {
     throw new TypeError(field + " contains unreadable properties.");
@@ -400,18 +450,32 @@ export function readBoundedSubscriptionArrayEntries(
     throw new RangeError(
       field + " exceeds the maximum of " + maximum + " entries.",
     );
-  if (keys.length !== length + 1)
+  let keys: PropertyKey[];
+  try { keys = Reflect.ownKeys(source); }
+  catch { throw new TypeError(field + " contains unreadable properties."); }
+  const hasSafeToJSON = keys.includes("toJSON");
+  if (hasSafeToJSON) {
+    const descriptor = ownDescriptor(source, "toJSON", field + ".toJSON", false);
+    if (descriptor.enumerable || descriptor.value !== undefined) {
+      throw new TypeError(field + ".toJSON is not a supported array property.");
+    }
+  }
+  if (keys.length !== length + 1 + (hasSafeToJSON ? 1 : 0))
     throw new TypeError(
       field + " must be dense and contain no extra properties.",
     );
   const output: unknown[] = [];
+  Object.defineProperty(output, "toJSON", {
+    value: undefined,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
   for (let index = 0; index < length; index += 1) {
-    output.push(
-      ownDescriptor(source, String(index), field + "[" + index + "]").value,
-    );
+    output[index] = ownDescriptor(source, String(index), field + "[" + index + "]").value;
   }
   for (const key of keys) {
-    if (key === "length") continue;
+    if (key === "length" || key === "toJSON") continue;
     if (
       typeof key !== "string" ||
       !/^(0|[1-9][0-9]*)$/.test(key) ||
