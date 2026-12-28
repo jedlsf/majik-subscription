@@ -20,6 +20,10 @@ The V1 parser requires the complete MajikSKU base envelope plus schemaVersion. I
 
 The parser accepts either JSON text or a typed in-memory toJSON projection. Parsing a live projection preserves nested MajikMoney instances. Unsupported envelope properties are rejected rather than silently discarded.
 
+## Canonical pricing representation
+
+Pricing components are normalized before they are stored on a plan or emitted in its JSON projection. An omitted component `charge` defaults to `"recurring"`, and the normalized V1 JSON explicitly includes that effective value. One-time components must declare `charge: "one-time"`. This ensures the serialized pricing definition captures the charge timing actually used by quote calculations.
+
 ## Money values
 
 Every live MajikMoney instance is projected to the canonical MajikMoney JSON DTO: { __type: "MajikMoney", amount: string, currency: string }. The amount is the canonical integer minor-unit representation emitted by MajikMoney.toJSON(), and currency is the supported ISO 4217 code. Rehydration parses the DTO with MajikMoney and compares the result's toJSON projection with the input; non-canonical amount strings, numeric amounts, unsupported currencies and extra DTO properties are rejected. Parsing restores Money instances before plan validation.
