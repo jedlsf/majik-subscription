@@ -240,7 +240,7 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
         for (let index = 0; index < length; index += 1) {
           if (index > 0) addBytes(1, path);
           const descriptor = ownDescriptor(array, String(index), path + "[" + index + "]");
-          output.push(visit(descriptor.value, path + "[" + index + "]", depth + 1));
+          output[index] = visit(descriptor.value, path + "[" + index + "]", depth + 1);
         }
         for (const key of keys) {
           if (key === "length" || key === "toJSON") continue;

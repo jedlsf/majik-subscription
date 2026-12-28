@@ -71,15 +71,26 @@ function component(
   const x = object(value, path);
   const kind = x.kind;
   const common = ["id", "name", "kind", "charge"];
-  const variantKeys: Record<string, readonly string[]> = {
-    fixed: [...common, "amount"],
-    unit: [...common, "unit", "unitPrice"],
-    usage: [...common, "meterId", "unit", "unitPrice", "billingIncrement", "rounding"],
-    tiered: [...common, "mode", "unit", "tiers"],
-    extension: [...common, "extensionKey", "configuration"]
-  };
-  const allowed = variantKeys[String(kind)];
-  if (allowed === undefined) fail(path + ".kind", "must be fixed, unit, usage, tiered or extension.");
+  let allowed: readonly string[];
+  switch (kind) {
+    case "fixed":
+      allowed = [...common, "amount"];
+      break;
+    case "unit":
+      allowed = [...common, "unit", "unitPrice"];
+      break;
+    case "usage":
+      allowed = [...common, "meterId", "unit", "unitPrice", "billingIncrement", "rounding"];
+      break;
+    case "tiered":
+      allowed = [...common, "mode", "unit", "tiers"];
+      break;
+    case "extension":
+      allowed = [...common, "extensionKey", "configuration"];
+      break;
+    default:
+      fail(path + ".kind", "must be fixed, unit, usage, tiered or extension.");
+  }
   assertSubscriptionKeys(x, allowed, path);
   const id = string(x.id, path + ".id", 128);
   const name = string(x.name, path + ".name");
