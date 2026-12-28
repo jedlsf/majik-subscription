@@ -103,6 +103,9 @@ async function authorizeStorageWrite(subjectId: string, requestedGb: number) {
       carryoverUnits: meter.carryoverUnits
     });
     if (!decision.withinLimit) throw new Error("Usage hard maximum exceeded.");
+    if (decision.overageUnits > 0) {
+      await billUsageOverage(subjectId, "storage", decision.overageUnits);
+    }
 
     await meter.save({
       consumedUnits: meter.consumedUnits + requestedGb,

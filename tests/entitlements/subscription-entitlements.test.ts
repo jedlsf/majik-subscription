@@ -226,6 +226,29 @@ describe("subscription entitlements", () => {
     });
   });
 
+  it("reports overage without a hard cap but does not treat it as a hard-limit failure", () => {
+    const entitlements: SubscriptionEntitlements = {
+      features: [],
+      usage: [{ meterId: "api", unit: "request", includedUnits: 10, period: "day" }]
+    };
+    expect(evaluateSubscriptionUsageAllowance(entitlements, "api", { consumedUnits: 15 }))
+      .toMatchObject({
+        allowedUnits: 10,
+        overageUnits: 5,
+        maximumExceededUnits: 0,
+        withinLimit: true
+      });
+  });
+
+  it("enforces the aggregate entitlement definition limit", () => {
+    const features = Array.from({ length: 501 }, (_, index) => ({
+      id: "feature-" + index,
+      name: "Feature " + index,
+      enabled: true
+    }));
+    expect(() => normalizeSubscriptionEntitlements({ features })).toThrow(/aggregate entitlement limit/i);
+  });
+
   it("rejects carryover without a rollover policy and unknown meters", () => {
     const entitlements: SubscriptionEntitlements = {
       features: [],

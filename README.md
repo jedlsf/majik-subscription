@@ -74,7 +74,7 @@ const professional = createMajikSubscription({
     ],
     seats: { included: 5, maximum: 100 },
     usage: [
-      { meterId: "storage", unit: "GB", includedUnits: 100, maximumUnits: 1000, period: "month" }
+      { meterId: "storage", unit: "GB", includedUnits: 100, maximumUnits: 1000, period: "month", rollover: { maximumCarryoverUnits: 25 } }
     ]
   }
 });

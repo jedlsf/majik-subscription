@@ -70,6 +70,15 @@ Quote inputs are cloned through the bounded data boundary; accessors, unsupporte
 
 Feature decisions deny disabled or unconfigured features. Seat decisions report included seats separately from additional seats; an omitted maximum means there is no plan-level hard cap, while an absent seat policy fails closed. For usage, `maximumUnits` is a hard total-period cap; it is distinct from the included allowance. Consumption above included units is reported as overage, while `withinLimit` only becomes false when total consumption exceeds the hard maximum. Rollover is accepted only when configured, capped by both `maximumCarryoverUnits` and any remaining hard-maximum headroom, consumed before the current period base allowance, and limited to unused base included units when calculating the next carryover. Previous carryover expires instead of compounding. See [Entitlements and Usage Policies](docs/ENTITLEMENTS.md) for worked examples.
 
+The standalone signatures are:
+
+```ts
+normalizeSubscriptionEntitlements(value: unknown): SubscriptionEntitlements
+evaluateSubscriptionFeatureAccess(entitlements: SubscriptionEntitlements, featureId: string): SubscriptionFeatureAccessEvaluation
+evaluateSubscriptionSeatAllocation(entitlements: SubscriptionEntitlements, requestedSeats: number): SubscriptionSeatAllocationEvaluation
+evaluateSubscriptionUsageAllowance(entitlements: SubscriptionEntitlements, meterId: string, input: SubscriptionUsageEvaluationInput): SubscriptionUsageAllowanceEvaluation
+```
+
 The evaluators do not read clocks, persist usage, authorize a user or reserve quota. The consuming application owns the agreement state, period boundaries, authentication, authorization, metering, persistence and atomic/concurrent enforcement.
 
 ## Costing
