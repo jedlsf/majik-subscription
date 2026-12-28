@@ -27,13 +27,34 @@ import {
   toMonthlyRecurringRevenue,
 } from "../pricing/subscription-pricing.js";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
+import { cloneSubscriptionData, readSubscriptionOwnDataProperties } from "../utils/subscription-data.js";
+import { assertSubscriptionMonth } from "../utils/subscription-validation.js";
+import { normalizeSubscriptionPlanning } from "../planning/subscription-planning.js";
+import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js";
+import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
+
+function snapshotFinancialInput(
+  value: unknown,
+  field: string,
+  allowedKeys: readonly string[],
+  requiredKeys: readonly string[] = [],
+): Record<string, unknown> {
+  return readSubscriptionOwnDataProperties(
+    cloneSubscriptionData(value, field),
+    field,
+    allowedKeys,
+    requiredKeys,
+  );
+}
 
 /** Retrieve a forecast for a month or throw when no such month is configured. */
 export function getSubscriptionForecast(
   planning: SubscriptionPlanning,
   period: string,
 ): SubscriptionMonthlyForecast {
-  const value = planning.forecasts.find((entry) => entry.month === period);
+  const month = assertSubscriptionMonth(period, "Forecast month");
+  const normalized = normalizeSubscriptionPlanning(planning);
+  const value = normalized.forecasts.find((entry) => entry.month === month);
   if (!value)
     throw new RangeError("No subscription forecast exists for " + period + ".");
   return value;
@@ -43,14 +64,45 @@ export function getSubscriptionForecast(
 export function calculateSubscriptionProfitability(
   input: SubscriptionProfitabilityInput,
 ): SubscriptionProfitability {
-  const revenue = input.netRecurringRevenue;
+  const snapshot = snapshotFinancialInput(
+    input,
+    "profitability input",
+    ["netRecurringRevenue", "costEstimate", "additionalOperatingExpenses"],
+    ["netRecurringRevenue", "costEstimate"],
+  );
+  const revenue = snapshot.netRecurringRevenue;
   if (!(revenue instanceof MajikMoney))
     throw new TypeError("netRecurringRevenue must be a MajikMoney value.");
-  const estimate = input.costEstimate;
-  if (!estimate || estimate.currency !== revenue.currency.code)
+  const estimate = snapshotFinancialInput(
+    snapshot.costEstimate,
+    "profitability input.costEstimate",
+    [
+      "currency", "lines", "complete", "unallocatedSharedLineIds",
+      "directTotal", "allocatedTotal", "costOfServiceTotal", "operatingExpenseTotal",
+      "fixedTotal", "variableTotal", "recurringTotal", "oneTimeTotal",
+      "recurringCostOfServiceTotal", "recurringOperatingExpenseTotal",
+      "recurringFixedCostOfServiceTotal", "recurringVariableCostOfServiceTotal",
+      "oneTimeCostOfServiceTotal", "oneTimeOperatingExpenseTotal", "total"
+    ],
+    [
+      "currency", "complete", "recurringCostOfServiceTotal",
+      "recurringVariableCostOfServiceTotal", "recurringOperatingExpenseTotal"
+    ],
+  );
+  if (estimate.currency !== revenue.currency.code || typeof estimate.complete !== "boolean")
     throw new TypeError("Revenue and cost estimate currencies must match.");
+  const costOfService = estimate.recurringCostOfServiceTotal;
+  const variableCostOfService = estimate.recurringVariableCostOfServiceTotal;
+  const recurringOperatingExpense = estimate.recurringOperatingExpenseTotal;
+  if (![costOfService, variableCostOfService, recurringOperatingExpense].every(
+    (value) => value instanceof MajikMoney &&
+      value.currency.code === revenue.currency.code &&
+      value.toMinorBigInt() >= 0n
+  )) {
+    throw new TypeError("Cost estimate totals must be non-negative MajikMoney in the revenue currency.");
+  }
   const extra =
-    input.additionalOperatingExpenses ?? MajikMoney.zero(revenue.currency.code);
+    snapshot.additionalOperatingExpenses ?? MajikMoney.zero(revenue.currency.code);
   if (
     !(extra instanceof MajikMoney) ||
     extra.currency.code !== revenue.currency.code ||
@@ -60,9 +112,7 @@ export function calculateSubscriptionProfitability(
       "additionalOperatingExpenses must be non-negative MajikMoney in the revenue currency.",
     );
   }
-  const costOfService = estimate.recurringCostOfServiceTotal;
-  const variableCostOfService = estimate.recurringVariableCostOfServiceTotal;
-  const operatingExpenses = estimate.recurringOperatingExpenseTotal.add(extra);
+  const operatingExpenses = recurringOperatingExpense.add(extra);
   if (!estimate.complete) {
     return {
       currency: revenue.currency.code,
@@ -93,9 +143,7 @@ export function calculateSubscriptionProfitability(
     grossProfit,
     grossMargin: denominatorIsZero ? null : grossProfit.ratio(revenue),
     contributionProfit,
-    contributionMargin: denominatorIsZero
-      ? null
-      : contributionProfit.ratio(revenue),
+    contributionMargin: denominatorIsZero ? null : contributionProfit.ratio(revenue),
     operatingProfit,
     operatingMargin: denominatorIsZero ? null : operatingProfit.ratio(revenue),
   };
@@ -105,12 +153,16 @@ export function calculateSubscriptionProfitability(
 export function calculateSubscriptionBreakEvenSubscribers(
   input: SubscriptionBreakEvenInput,
 ): number | null {
-  const fixed = input.fixedMonthlyCostOfService;
-  const revenue = input.monthlyRevenuePerSubscriber;
-  const variable = input.variableMonthlyCostPerSubscriber;
-  if (
-    ![fixed, revenue, variable].every((value) => value instanceof MajikMoney)
-  ) {
+  const snapshot = snapshotFinancialInput(
+    input,
+    "break-even input",
+    ["fixedMonthlyCostOfService", "monthlyRevenuePerSubscriber", "variableMonthlyCostPerSubscriber"],
+    ["fixedMonthlyCostOfService", "monthlyRevenuePerSubscriber", "variableMonthlyCostPerSubscriber"],
+  );
+  const fixed = snapshot.fixedMonthlyCostOfService;
+  const revenue = snapshot.monthlyRevenuePerSubscriber;
+  const variable = snapshot.variableMonthlyCostPerSubscriber;
+  if (![fixed, revenue, variable].every((value) => value instanceof MajikMoney)) {
     throw new TypeError("Break-even inputs must be MajikMoney values.");
   }
   if (
@@ -130,13 +182,8 @@ export function calculateSubscriptionBreakEvenSubscribers(
   if (contribution.toMinorBigInt() <= 0n) return null;
   if (fixed.toMinorBigInt() === 0n) return 0;
   const required = Math.ceil(fixed.ratio(contribution));
-  if (
-    !Number.isSafeInteger(required) ||
-    required > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    throw new RangeError(
-      "Break-even subscriber count exceeds the supported quantity range.",
-    );
+  if (!Number.isSafeInteger(required) || required > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity) {
+    throw new RangeError("Break-even subscriber count exceeds the supported quantity range.");
   }
   return required;
 }
@@ -148,18 +195,23 @@ export function calculateSubscriptionBreakEvenSubscribers(
 export function calculateSubscriptionRevenueRetention(
   input: SubscriptionRevenueMovementsInput,
 ): SubscriptionRevenueRetentionMetrics {
-  const values = [
-    input.openingMRR,
-    input.newMRR,
-    input.expansionMRR,
-    input.contractionMRR,
-    input.churnedMRR,
-    input.reactivationMRR,
-  ];
+  const snapshot = snapshotFinancialInput(
+    input,
+    "revenue movements",
+    ["openingMRR", "newMRR", "expansionMRR", "contractionMRR", "churnedMRR", "reactivationMRR"],
+    ["openingMRR", "newMRR", "expansionMRR", "contractionMRR", "churnedMRR", "reactivationMRR"],
+  );
+  const openingMRR = snapshot.openingMRR;
+  const newMRR = snapshot.newMRR;
+  const expansionMRR = snapshot.expansionMRR;
+  const contractionMRR = snapshot.contractionMRR;
+  const churnedMRR = snapshot.churnedMRR;
+  const reactivationMRR = snapshot.reactivationMRR;
+  const values = [openingMRR, newMRR, expansionMRR, contractionMRR, churnedMRR, reactivationMRR];
   if (!values.every((value) => value instanceof MajikMoney)) {
     throw new TypeError("Every revenue movement must be a MajikMoney value.");
   }
-  const currency = input.openingMRR.currency.code;
+  const currency = openingMRR.currency.code;
   if (values.some((value) => value.currency.code !== currency)) {
     throw new TypeError("All revenue movement currencies must match.");
   }
@@ -167,43 +219,29 @@ export function calculateSubscriptionRevenueRetention(
     throw new TypeError("Revenue movements must be non-negative.");
   }
 
-  const grossLoss = input.churnedMRR.add(input.contractionMRR);
-  if (grossLoss.toMinorBigInt() > input.openingMRR.toMinorBigInt()) {
-    throw new RangeError(
-      "Churned and contracted MRR cannot exceed opening MRR.",
-    );
+  const grossLoss = churnedMRR.add(contractionMRR);
+  if (grossLoss.toMinorBigInt() > openingMRR.toMinorBigInt()) {
+    throw new RangeError("Churned and contracted MRR cannot exceed opening MRR.");
   }
-  const closingMRR = input.openingMRR
-    .add(input.newMRR)
-    .add(input.expansionMRR)
-    .add(input.reactivationMRR)
-    .subtract(input.contractionMRR)
-    .subtract(input.churnedMRR);
-  const hasOpeningMRR = input.openingMRR.toMinorBigInt() > 0n;
-  const netLoss = grossLoss
-    .subtract(input.expansionMRR)
-    .subtract(input.reactivationMRR);
-  const retainedBeforeExpansion = input.openingMRR.subtract(grossLoss);
-  const retainedAfterExpansion = retainedBeforeExpansion
-    .add(input.expansionMRR)
-    .add(input.reactivationMRR);
+  const closingMRR = openingMRR
+    .add(newMRR)
+    .add(expansionMRR)
+    .add(reactivationMRR)
+    .subtract(contractionMRR)
+    .subtract(churnedMRR);
+  const hasOpeningMRR = openingMRR.toMinorBigInt() > 0n;
+  const netLoss = grossLoss.subtract(expansionMRR).subtract(reactivationMRR);
+  const retainedBeforeExpansion = openingMRR.subtract(grossLoss);
+  const retainedAfterExpansion = retainedBeforeExpansion.add(expansionMRR).add(reactivationMRR);
 
   return {
-    ...input,
+    openingMRR, newMRR, expansionMRR, contractionMRR, churnedMRR, reactivationMRR,
     currency,
     closingMRR,
-    grossRevenueChurnRate: hasOpeningMRR
-      ? grossLoss.ratio(input.openingMRR)
-      : null,
-    netRevenueChurnRate: hasOpeningMRR
-      ? netLoss.ratio(input.openingMRR)
-      : null,
-    grossRevenueRetention: hasOpeningMRR
-      ? retainedBeforeExpansion.ratio(input.openingMRR)
-      : null,
-    netRevenueRetention: hasOpeningMRR
-      ? retainedAfterExpansion.ratio(input.openingMRR)
-      : null,
+    grossRevenueChurnRate: hasOpeningMRR ? grossLoss.ratio(openingMRR) : null,
+    netRevenueChurnRate: hasOpeningMRR ? netLoss.ratio(openingMRR) : null,
+    grossRevenueRetention: hasOpeningMRR ? retainedBeforeExpansion.ratio(openingMRR) : null,
+    netRevenueRetention: hasOpeningMRR ? retainedAfterExpansion.ratio(openingMRR) : null,
   };
 }
 
@@ -218,18 +256,34 @@ export function calculateSubscriptionMetrics(
   costing: SubscriptionCosting,
   input: SubscriptionMetricsInput = {},
 ): SubscriptionMetrics {
+  const snapshot = snapshotFinancialInput(
+    input,
+    "subscription metrics input",
+    [
+      "quantitiesPerSubscriber", "addOnsPerSubscriber", "costQuantities", "sharedPools",
+      "additionalOneTimeRevenue", "operatingExpenses", "taxes", "revenueMovements", "acquisition"
+    ],
+  );
+  const monthlyInput = Object.create(null) as Record<string, unknown>;
+  for (const key of [
+    "quantitiesPerSubscriber", "addOnsPerSubscriber", "costQuantities", "sharedPools",
+    "additionalOneTimeRevenue", "operatingExpenses", "taxes"
+  ]) {
+    if (Object.prototype.hasOwnProperty.call(snapshot, key)) monthlyInput[key] = snapshot[key];
+  }
+  const month = assertSubscriptionMonth(period, "Projection month");
   const movement = calculateSubscriptionSubscriberMovement(forecast);
   const monthlyProjection = calculateSubscriptionMonthlyProjection(
-    period,
+    month,
     forecast,
     pricing,
     costing,
-    input,
+    monthlyInput as SubscriptionMonthlyProjectionInput,
   );
   const currency = monthlyProjection.mrr.currency.code;
   const undefinedMetrics: SubscriptionMetricUndefinedReason[] = [];
-  const revenueRetention = input.revenueMovements
-    ? calculateSubscriptionRevenueRetention(input.revenueMovements)
+  const revenueRetention = snapshot.revenueMovements !== undefined
+    ? calculateSubscriptionRevenueRetention(snapshot.revenueMovements as SubscriptionRevenueMovementsInput)
     : null;
   if (revenueRetention && revenueRetention.currency !== currency) {
     throw new TypeError(
@@ -305,7 +359,14 @@ export function calculateSubscriptionMetrics(
     );
   }
 
-  const acquisition = input.acquisition;
+  const acquisition = snapshot.acquisition === undefined
+    ? undefined
+    : snapshotFinancialInput(
+        snapshot.acquisition,
+        "subscription metrics input.acquisition",
+        ["customerAcquisitionCostPerSubscriber"],
+        ["customerAcquisitionCostPerSubscriber"],
+      );
   const cac = acquisition?.customerAcquisitionCostPerSubscriber ?? null;
   if (
     cac !== null &&
@@ -375,7 +436,7 @@ export function calculateSubscriptionMetrics(
 
   return {
     kind: "estimate",
-    period,
+    period: month,
     subscriberMovement: movement,
     monthlyProjection,
     revenueRetention,
@@ -405,14 +466,25 @@ export function calculateSubscriptionMonthlyProjection(
   costing: SubscriptionCosting,
   input: SubscriptionMonthlyProjectionInput = {},
 ): SubscriptionMonthlyProjection {
-  const currency = pricing?.currency ?? costing.currency;
-  if (costing.currency !== currency)
+  const snapshot = snapshotFinancialInput(
+    input,
+    "monthly projection input",
+    [
+      "quantitiesPerSubscriber", "addOnsPerSubscriber", "costQuantities", "sharedPools",
+      "additionalOneTimeRevenue", "operatingExpenses", "taxes"
+    ],
+  );
+  const month = assertSubscriptionMonth(period, "Projection month");
+  const normalizedPricing = pricing === undefined ? undefined : normalizeSubscriptionPricing(pricing);
+  const normalizedCosting = normalizeSubscriptionCosting(costing);
+  const currency = normalizedPricing?.currency ?? normalizedCosting.currency;
+  if (normalizedCosting.currency !== currency)
     throw new TypeError("Pricing and costing currencies must match.");
   const zero = MajikMoney.zero(currency);
-  const quote = pricing
-    ? quoteSubscriptionPricing(pricing, {
-        quantities: input.quantitiesPerSubscriber,
-        addOns: input.addOnsPerSubscriber,
+  const quote = normalizedPricing
+    ? quoteSubscriptionPricing(normalizedPricing, {
+        quantities: snapshot.quantitiesPerSubscriber as Readonly<Record<string, number>> | undefined,
+        addOns: snapshot.addOnsPerSubscriber as SubscriptionMonthlyProjectionInput["addOnsPerSubscriber"],
       })
     : undefined;
   const movement = calculateSubscriptionSubscriberMovement(forecast);
@@ -423,36 +495,44 @@ export function calculateSubscriptionMonthlyProjection(
     ? toMonthlyRecurringRevenue(quote.netRecurringTotal, quote.interval)
     : zero;
   const mrr = mrrPerSubscriber.multiply(active);
+  const additionalOneTimeRevenue = snapshot.additionalOneTimeRevenue ?? zero;
+  if (
+    !(additionalOneTimeRevenue instanceof MajikMoney) ||
+    additionalOneTimeRevenue.currency.code !== currency ||
+    additionalOneTimeRevenue.toMinorBigInt() < 0n
+  ) {
+    throw new TypeError("Additional one-time revenue must be non-negative MajikMoney in " + currency + ".");
+  }
   const oneTimeRevenue = (quote?.netOneTimeTotal ?? zero)
     .multiply(acquired)
-    .add(input.additionalOneTimeRevenue ?? zero);
+    .add(additionalOneTimeRevenue);
   const grossRevenue = mrr.add(oneTimeRevenue);
-  const costEstimate = estimateSubscriptionCosting(costing, {
+  const costEstimate = estimateSubscriptionCosting(normalizedCosting, {
     subscribers: active,
     newSubscribers: acquired,
-    ...(input.costQuantities === undefined
+    ...(snapshot.costQuantities === undefined
       ? {}
-      : { quantities: input.costQuantities }),
-    ...(input.sharedPools === undefined
+      : { quantities: snapshot.costQuantities as Readonly<Record<string, number>> }),
+    ...(snapshot.sharedPools === undefined
       ? {}
-      : { sharedPools: input.sharedPools }),
+      : { sharedPools: snapshot.sharedPools as SubscriptionMonthlyProjectionInput["sharedPools"] }),
   });
   const projectedCost = costEstimate.total;
   const profitability = calculateSubscriptionProfitability({
     netRecurringRevenue: mrr,
     costEstimate,
-    additionalOperatingExpenses: input.operatingExpenses,
+    additionalOperatingExpenses: snapshot.operatingExpenses as MajikMoney | undefined,
   });
   const costOfService = costEstimate.recurringCostOfServiceTotal;
   const oneTimeCost = costEstimate.oneTimeCostOfServiceTotal.add(
     costEstimate.oneTimeOperatingExpenseTotal,
   );
-  const taxes = input.taxes ?? zero;
+  const taxes = snapshot.taxes ?? zero;
   if (
-    input.additionalOneTimeRevenue !== undefined &&
-    (!(input.additionalOneTimeRevenue instanceof MajikMoney) ||
-      input.additionalOneTimeRevenue.currency.code !== currency ||
-      input.additionalOneTimeRevenue.toMinorBigInt() < 0n)
+    snapshot.additionalOneTimeRevenue !== undefined &&
+    (!(snapshot.additionalOneTimeRevenue instanceof MajikMoney) ||
+      snapshot.additionalOneTimeRevenue.currency.code !== currency ||
+      snapshot.additionalOneTimeRevenue.toMinorBigInt() < 0n)
   ) {
     throw new TypeError(
       "Additional one-time revenue must use " + currency + ".",
@@ -475,7 +555,7 @@ export function calculateSubscriptionMonthlyProjection(
     : null;
   return {
     kind: "estimate",
-    month: period,
+    month,
     activeSubscribers: active,
     startingSubscribers: movement.startingSubscribers,
     newSubscribers: acquired,

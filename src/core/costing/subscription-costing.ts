@@ -359,7 +359,7 @@ export function normalizeSubscriptionCosting(
 function estimateInputSnapshot(
   value: SubscriptionCostEstimateInput,
 ): DataRecord {
-  const source = record(value, "cost estimate input", [
+  const source = record(cloneSubscriptionData(value, "cost estimate input"), "cost estimate input", [
     "subscribers",
     "newSubscribers",
     "quantities",
@@ -885,6 +885,19 @@ export function calculateSubscriptionCostPerSubscriber(
   ) {
     throw new TypeError("subscribers must be finite and non-negative.");
   }
-  if (!estimate.complete || subscribers === 0) return null;
-  return estimate.recurringCostOfServiceTotal.multiply(1 / subscribers);
+  const snapshot = record(
+    cloneSubscriptionData(estimate, "cost estimate"),
+    "cost estimate",
+    ["complete", "recurringCostOfServiceTotal"],
+  );
+  const total = snapshot.recurringCostOfServiceTotal;
+  if (!(total instanceof MajikMoney) || total.toMinorBigInt() < 0n) {
+    throw new TypeError("cost estimate recurring cost of service must be a non-negative MajikMoney value.");
+  }
+  if (typeof snapshot.complete !== "boolean") {
+    throw new TypeError("cost estimate complete must be boolean.");
+  }
+  if (!snapshot.complete || subscribers === 0) return null;
+  return total.multiply(1 / subscribers);
+}
 }
