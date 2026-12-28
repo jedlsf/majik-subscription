@@ -84,4 +84,20 @@ describe("MajikSubscription", () => {
     expect(()=>createMajikSubscription(input)).toThrow();
     expect(calls).toBe(0);
   });
+  it("preserves custom type and attribute generics through JSON round-trips", () => {
+    type CustomAttributes = { readonly tier: "enterprise" };
+    const plan = createMajikSubscription<"custom-saas", "custom-plan", CustomAttributes>({
+      id: "custom-plan",
+      name: "Custom plan",
+      category: "SaaS",
+      type: "custom-saas",
+      attributes: { tier: "enterprise" }
+    });
+    const restored = MajikSubscription.parseFromJSON<"custom-saas", "custom-plan", CustomAttributes>(JSON.stringify(plan));
+    const restoredType: "custom-saas" = restored.type;
+    const restoredTier: "enterprise" = restored.metadata.attributes.tier;
+    expect(restoredType).toBe("custom-saas");
+    expect(restoredTier).toBe("enterprise");
+  });
+
 });

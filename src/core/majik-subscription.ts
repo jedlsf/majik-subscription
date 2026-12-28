@@ -181,7 +181,7 @@ export class MajikSubscription<
     if(typeof input==="string"&&input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength)throw new RangeError("Subscription JSON exceeds the maximum supported length.");
     const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
     if(!raw||typeof raw!=="object")throw new TypeError("Subscription JSON must be an object.");
-    const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId>;
+    const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId,TAttributes>;
     if(value.schemaVersion!==MAJIK_SUBSCRIPTION_SCHEMA_VERSION||value.baseSchemaVersion!==1||value.__type!=="MajikSubscription"||value.__object!=="json")throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
     const id=value.id;assertSubscriptionId(id);return new MajikSubscription<TType,TId,TAttributes>({id,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType,TAttributes>,settings:value.settings});
   }
