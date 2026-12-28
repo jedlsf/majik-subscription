@@ -8,6 +8,7 @@ import {
   MAJIK_SUBSCRIPTION_LIMITS,
   MAJIK_SUBSCRIPTION_SCHEMA_VERSION,
 } from "../constants/subscription.js";
+import { utf8ByteLength } from "@thezelijah/majik-sku";
 import { createMajikSubscription } from "../factory/create-majik-subscription.js";
 import { MajikSubscription } from "../majik-subscription.js";
 import { assertSubscriptionV1Envelope } from "../protocol/subscription-protocol.js";
@@ -47,9 +48,12 @@ export interface SubscriptionPayloadInspection {
 function parsePayloadInput(input: unknown): unknown {
   if (typeof input !== "string")
     return cloneSubscriptionData(input, "subscription payload");
-  if (input.length > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength) {
+  if (
+    input.length > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength ||
+    utf8ByteLength(input) > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength
+  ) {
     throw new RangeError(
-      "Subscription JSON exceeds the maximum supported length.",
+      "Subscription JSON exceeds the maximum supported UTF-8 length.",
     );
   }
   try {

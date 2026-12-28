@@ -900,4 +900,3 @@ export function calculateSubscriptionCostPerSubscriber(
   if (!snapshot.complete || subscribers === 0) return null;
   return total.multiply(1 / subscribers);
 }
-}

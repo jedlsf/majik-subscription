@@ -33,6 +33,13 @@ import { normalizeSubscriptionPlanning } from "../planning/subscription-planning
 import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js";
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
 
+function requireFinancialMoney(value: unknown, field: string): MajikMoney {
+  if (!(value instanceof MajikMoney)) {
+    throw new TypeError(field + " must be a MajikMoney value.");
+  }
+  return value;
+}
+
 function snapshotFinancialInput(
   value: unknown,
   field: string,
@@ -70,9 +77,7 @@ export function calculateSubscriptionProfitability(
     ["netRecurringRevenue", "costEstimate", "additionalOperatingExpenses"],
     ["netRecurringRevenue", "costEstimate"],
   );
-  const revenue = snapshot.netRecurringRevenue;
-  if (!(revenue instanceof MajikMoney))
-    throw new TypeError("netRecurringRevenue must be a MajikMoney value.");
+  const revenue = requireFinancialMoney(snapshot.netRecurringRevenue, "netRecurringRevenue");
   const estimate = snapshotFinancialInput(
     snapshot.costEstimate,
     "profitability input.costEstimate",
@@ -89,22 +94,20 @@ export function calculateSubscriptionProfitability(
       "recurringVariableCostOfServiceTotal", "recurringOperatingExpenseTotal"
     ],
   );
-  if (estimate.currency !== revenue.currency.code || typeof estimate.complete !== "boolean")
+  if (typeof estimate.currency !== "string" || estimate.currency !== revenue.currency.code || typeof estimate.complete !== "boolean")
     throw new TypeError("Revenue and cost estimate currencies must match.");
-  const costOfService = estimate.recurringCostOfServiceTotal;
-  const variableCostOfService = estimate.recurringVariableCostOfServiceTotal;
-  const recurringOperatingExpense = estimate.recurringOperatingExpenseTotal;
-  if (![costOfService, variableCostOfService, recurringOperatingExpense].every(
-    (value) => value instanceof MajikMoney &&
-      value.currency.code === revenue.currency.code &&
-      value.toMinorBigInt() >= 0n
+  const costOfService = requireFinancialMoney(estimate.recurringCostOfServiceTotal, "costEstimate.recurringCostOfServiceTotal");
+  const variableCostOfService = requireFinancialMoney(estimate.recurringVariableCostOfServiceTotal, "costEstimate.recurringVariableCostOfServiceTotal");
+  const recurringOperatingExpense = requireFinancialMoney(estimate.recurringOperatingExpenseTotal, "costEstimate.recurringOperatingExpenseTotal");
+  if ([costOfService, variableCostOfService, recurringOperatingExpense].some(
+    (value) => value.currency.code !== revenue.currency.code || value.toMinorBigInt() < 0n
   )) {
     throw new TypeError("Cost estimate totals must be non-negative MajikMoney in the revenue currency.");
   }
-  const extra =
-    snapshot.additionalOperatingExpenses ?? MajikMoney.zero(revenue.currency.code);
+  const extra = snapshot.additionalOperatingExpenses === undefined
+    ? MajikMoney.zero(revenue.currency.code)
+    : requireFinancialMoney(snapshot.additionalOperatingExpenses, "additionalOperatingExpenses");
   if (
-    !(extra instanceof MajikMoney) ||
     extra.currency.code !== revenue.currency.code ||
     extra.toMinorBigInt() < 0n
   ) {
@@ -159,12 +162,9 @@ export function calculateSubscriptionBreakEvenSubscribers(
     ["fixedMonthlyCostOfService", "monthlyRevenuePerSubscriber", "variableMonthlyCostPerSubscriber"],
     ["fixedMonthlyCostOfService", "monthlyRevenuePerSubscriber", "variableMonthlyCostPerSubscriber"],
   );
-  const fixed = snapshot.fixedMonthlyCostOfService;
-  const revenue = snapshot.monthlyRevenuePerSubscriber;
-  const variable = snapshot.variableMonthlyCostPerSubscriber;
-  if (![fixed, revenue, variable].every((value) => value instanceof MajikMoney)) {
-    throw new TypeError("Break-even inputs must be MajikMoney values.");
-  }
+  const fixed = requireFinancialMoney(snapshot.fixedMonthlyCostOfService, "fixedMonthlyCostOfService");
+  const revenue = requireFinancialMoney(snapshot.monthlyRevenuePerSubscriber, "monthlyRevenuePerSubscriber");
+  const variable = requireFinancialMoney(snapshot.variableMonthlyCostPerSubscriber, "variableMonthlyCostPerSubscriber");
   if (
     fixed.currency.code !== revenue.currency.code ||
     variable.currency.code !== revenue.currency.code
@@ -201,16 +201,13 @@ export function calculateSubscriptionRevenueRetention(
     ["openingMRR", "newMRR", "expansionMRR", "contractionMRR", "churnedMRR", "reactivationMRR"],
     ["openingMRR", "newMRR", "expansionMRR", "contractionMRR", "churnedMRR", "reactivationMRR"],
   );
-  const openingMRR = snapshot.openingMRR;
-  const newMRR = snapshot.newMRR;
-  const expansionMRR = snapshot.expansionMRR;
-  const contractionMRR = snapshot.contractionMRR;
-  const churnedMRR = snapshot.churnedMRR;
-  const reactivationMRR = snapshot.reactivationMRR;
+  const openingMRR = requireFinancialMoney(snapshot.openingMRR, "openingMRR");
+  const newMRR = requireFinancialMoney(snapshot.newMRR, "newMRR");
+  const expansionMRR = requireFinancialMoney(snapshot.expansionMRR, "expansionMRR");
+  const contractionMRR = requireFinancialMoney(snapshot.contractionMRR, "contractionMRR");
+  const churnedMRR = requireFinancialMoney(snapshot.churnedMRR, "churnedMRR");
+  const reactivationMRR = requireFinancialMoney(snapshot.reactivationMRR, "reactivationMRR");
   const values = [openingMRR, newMRR, expansionMRR, contractionMRR, churnedMRR, reactivationMRR];
-  if (!values.every((value) => value instanceof MajikMoney)) {
-    throw new TypeError("Every revenue movement must be a MajikMoney value.");
-  }
   const currency = openingMRR.currency.code;
   if (values.some((value) => value.currency.code !== currency)) {
     throw new TypeError("All revenue movement currencies must match.");
@@ -367,12 +364,11 @@ export function calculateSubscriptionMetrics(
         ["customerAcquisitionCostPerSubscriber"],
         ["customerAcquisitionCostPerSubscriber"],
       );
-  const cac = acquisition?.customerAcquisitionCostPerSubscriber ?? null;
+  const cacValue = acquisition?.customerAcquisitionCostPerSubscriber ?? null;
+  const cac = cacValue === null ? null : requireFinancialMoney(cacValue, "customerAcquisitionCostPerSubscriber");
   if (
     cac !== null &&
-    (!(cac instanceof MajikMoney) ||
-      cac.currency.code !== currency ||
-      cac.toMinorBigInt() < 0n)
+    (cac.currency.code !== currency || cac.toMinorBigInt() < 0n)
   ) {
     throw new TypeError(
       "Customer acquisition cost must be non-negative MajikMoney in " +
@@ -495,9 +491,10 @@ export function calculateSubscriptionMonthlyProjection(
     ? toMonthlyRecurringRevenue(quote.netRecurringTotal, quote.interval)
     : zero;
   const mrr = mrrPerSubscriber.multiply(active);
-  const additionalOneTimeRevenue = snapshot.additionalOneTimeRevenue ?? zero;
+  const additionalOneTimeRevenue = snapshot.additionalOneTimeRevenue === undefined
+    ? zero
+    : requireFinancialMoney(snapshot.additionalOneTimeRevenue, "additionalOneTimeRevenue");
   if (
-    !(additionalOneTimeRevenue instanceof MajikMoney) ||
     additionalOneTimeRevenue.currency.code !== currency ||
     additionalOneTimeRevenue.toMinorBigInt() < 0n
   ) {
@@ -521,25 +518,16 @@ export function calculateSubscriptionMonthlyProjection(
   const profitability = calculateSubscriptionProfitability({
     netRecurringRevenue: mrr,
     costEstimate,
-    additionalOperatingExpenses: snapshot.operatingExpenses as MajikMoney | undefined,
+    ...(snapshot.operatingExpenses === undefined
+      ? {}
+      : { additionalOperatingExpenses: requireFinancialMoney(snapshot.operatingExpenses, "operatingExpenses") }),
   });
   const costOfService = costEstimate.recurringCostOfServiceTotal;
   const oneTimeCost = costEstimate.oneTimeCostOfServiceTotal.add(
     costEstimate.oneTimeOperatingExpenseTotal,
   );
-  const taxes = snapshot.taxes ?? zero;
+  const taxes = snapshot.taxes === undefined ? zero : requireFinancialMoney(snapshot.taxes, "taxes");
   if (
-    snapshot.additionalOneTimeRevenue !== undefined &&
-    (!(snapshot.additionalOneTimeRevenue instanceof MajikMoney) ||
-      snapshot.additionalOneTimeRevenue.currency.code !== currency ||
-      snapshot.additionalOneTimeRevenue.toMinorBigInt() < 0n)
-  ) {
-    throw new TypeError(
-      "Additional one-time revenue must use " + currency + ".",
-    );
-  }
-  if (
-    !(taxes instanceof MajikMoney) ||
     taxes.currency.code !== currency ||
     taxes.toMinorBigInt() < 0n
   ) {
