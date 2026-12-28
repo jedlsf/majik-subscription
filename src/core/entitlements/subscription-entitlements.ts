@@ -9,6 +9,7 @@ import type {
 } from "../contracts/subscription-entitlements.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
+  failSubscriptionValidation as fail,
   assertSubscriptionRecord,
   assertSubscriptionKeys,
   assertSubscriptionString,
@@ -17,9 +18,6 @@ import {
 
 type RecordValue = Record<string, unknown>;
 
-function fail(path: string, message: string): never {
-  throw new TypeError(path + " " + message);
-}
 
 function record(value: unknown, path: string): RecordValue {
   return assertSubscriptionRecord(value, path);

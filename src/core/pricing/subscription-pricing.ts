@@ -15,44 +15,28 @@ import type {
 } from "../contracts/subscription-pricing.js";
 import type { SubscriptionAttributeValue } from "../types/subscription-attributes.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
-function fail(field: string, message: string): never {
-  throw new TypeError(field + " " + message);
-}
+import {
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionString,
+  assertSubscriptionQuantity,
+  assertSubscriptionMoney,
+  assertSubscriptionInterval
+} from "../utils/subscription-validation.js";
 function object(value: unknown, field: string): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    fail(field, "must be an object.");
-  return value as Record<string, unknown>;
+  return assertSubscriptionRecord(value, field);
 }
 function string(value: unknown, field: string, max = 200): string {
-  if (
-    typeof value !== "string" ||
-    !value ||
-    value.trim() !== value ||
-    value.length > max
-  )
-    fail(field, "must be a non-empty trimmed string.");
-  return value;
+  return assertSubscriptionString(value, field, max);
 }
 function quantity(value: unknown, field: string, zero = true): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < (zero ? 0 : 1) ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  )
-    fail(
-      field,
-      "must be a finite " + (zero ? "non-negative" : "positive") + " quantity.",
-    );
-  return value;
+  return assertSubscriptionQuantity(value, field, {
+    allowZero: zero,
+    minimum: zero ? 0 : 1
+  });
 }
 function money(value: unknown, currency: string, field: string): MajikMoney {
-  if (!(value instanceof MajikMoney))
-    fail(field, "must be a MajikMoney value.");
-  if (value.currency.code !== currency)
-    fail(field, "must use pricing currency " + currency + ".");
-  if (value.toMinorBigInt() < 0n) fail(field, "must not be negative.");
-  return value;
+  return assertSubscriptionMoney(value, currency, field, "pricing");
 }
 function interval(value: unknown): SubscriptionBillingInterval {
   return assertSubscriptionInterval(value, "pricing.interval");

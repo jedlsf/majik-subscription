@@ -117,10 +117,11 @@ describe("MajikSubscription developer utilities", () => {
     expect(parseSubscriptionPayload(upgraded).getMRR().toMajor()).toBe(250);
   });
 
-  it("does not guess missing migrations or accept newer schemas", () => {
+  it("does not guess missing migrations or accept invalid schema versions", () => {
     const payload = createPayload();
     expect(() => migrateSubscriptionPayload({ ...payload, schemaVersion: 0 })).toThrow(/No subscription migration/);
     expect(() => migrateSubscriptionPayload({ ...payload, schemaVersion: 2 })).toThrow(/newer than this SDK supports/);
+    expect(() => migrateSubscriptionPayload({ ...payload, schemaVersion: -1 })).toThrow(/safe integer/);
   });
 
   it("supports runtime-only capabilities without serializing them", () => {

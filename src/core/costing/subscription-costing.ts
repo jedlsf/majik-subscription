@@ -16,6 +16,14 @@ import type {
 } from "../contracts/subscription-costing.js";
 import { toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionString,
+  assertSubscriptionQuantity,
+  assertSubscriptionMoney,
+  assertSubscriptionInterval
+} from "../utils/subscription-validation.js";
 
 type DataRecord = Record<string, unknown>;
 type MutableTotals = {
@@ -42,48 +50,18 @@ const ALLOCATION_BASES = [
   "revenue-share",
 ] as const;
 
-function fail(path: string, message: string): never {
-  throw new TypeError(path + " " + message);
-}
 function record(
   value: unknown,
   path: string,
   allowed?: readonly string[],
 ): DataRecord {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    fail(path, "must be a plain object.");
-  const result = value as DataRecord;
-  if (allowed)
-    for (const key of Object.keys(result))
-      if (!allowed.includes(key))
-        fail(path + "." + key, "is not a supported property.");
-  return result;
+  return assertSubscriptionRecord(value, path, allowed);
 }
 function string(value: unknown, path: string, max = 128): string {
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    value.trim() !== value ||
-    value.length > max
-  )
-    fail(path, "must be a non-empty trimmed string.");
-  return value;
+  return assertSubscriptionString(value, path, max);
 }
 function quantity(value: unknown, path: string, allowZero = true): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < (allowZero ? 0 : Number.MIN_VALUE) ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    fail(
-      path,
-      "must be a finite " +
-        (allowZero ? "non-negative" : "positive") +
-        " quantity within the configured limit.",
-    );
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path, { allowZero });
 }
 function interval(
   value: unknown,
@@ -92,11 +70,7 @@ function interval(
   return assertSubscriptionInterval(value, path);
 }
 function money(value: unknown, currency: string, path: string): MajikMoney {
-  if (!(value instanceof MajikMoney)) fail(path, "must be a MajikMoney value.");
-  if (value.currency.code !== currency)
-    fail(path, "must use costing currency " + currency + ".");
-  if (value.toMinorBigInt() < 0n) fail(path, "must not be negative.");
-  return value;
+  return assertSubscriptionMoney(value, currency, path, "costing");
 }
 function normalizedBase(
   item: DataRecord,

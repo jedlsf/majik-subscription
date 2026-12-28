@@ -76,11 +76,12 @@ export function assertSubscriptionQuantity(
 export function assertSubscriptionMoney(
   value: unknown,
   currency: string,
-  path: string
+  path: string,
+  currencyContext = "subscription"
 ): MajikMoney {
   if (!(value instanceof MajikMoney)) throw new TypeError(path + " must be a MajikMoney value.");
   if (value.currency.code !== currency) {
-    throw new TypeError(path + " must use currency " + currency + ".");
+    throw new TypeError(path + " must use " + currencyContext + " currency " + currency + ".");
   }
   if (value.toMinorBigInt() < 0n) throw new TypeError(path + " must not be negative.");
   return value;
@@ -124,4 +125,9 @@ export function assertSubscriptionInterval(
     unit: item.unit as SubscriptionInterval["unit"],
     count
   };
+}
+
+/** Throw a consistently formatted domain validation error from any core module. */
+export function failSubscriptionValidation(path: string, message: string): never {
+  throw new TypeError(path + " " + message);
 }

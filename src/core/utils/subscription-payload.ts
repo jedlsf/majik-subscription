@@ -76,7 +76,8 @@ export function migrateSubscriptionPayload(
   }
 
   const versionValue = readSubscriptionOwnDataProperty(current, "schemaVersion", "subscription payload.schemaVersion");
-  if (!versionValue.present || typeof versionValue.value !== "number" || !Number.isSafeInteger(versionValue.value)) {
+  if (!versionValue.present || typeof versionValue.value !== "number" ||
+    !Number.isSafeInteger(versionValue.value) || versionValue.value < 0) {
     throw new TypeError("Subscription payload.schemaVersion must be a safe integer.");
   }
   let version = versionValue.value;
