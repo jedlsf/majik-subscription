@@ -78,6 +78,24 @@ describe("MajikSubscription", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it("exposes the entitlement policy evaluators from a plan instance", () => {
+    const plan = createMajikSubscription({
+      id: "entitlement-plan",
+      name: "Entitlement plan",
+      category: "SaaS",
+      entitlements: {
+        features: [{ id: "sso", name: "Single sign-on", enabled: true }],
+        seats: { included: 5, maximum: 10 },
+        usage: [{ meterId: "storage", unit: "GB", includedUnits: 100, period: "month" }]
+      }
+    });
+    expect(plan.getFeatureAccess("sso").allowed).toBe(true);
+    expect(plan.getFeatureAccess("unknown").allowed).toBe(false);
+    expect(plan.evaluateSeatAllocation(8).additionalSeats).toBe(3);
+    expect(plan.evaluateSeatAllocation(11).allowed).toBe(false);
+    expect(plan.evaluateUsageAllowance("storage", { consumedUnits: 80 }).remainingUnits).toBe(20);
+  });
+
   it("does not execute accessors on factory input", () => {
     let calls=0;const input={id:"unsafe",name:"Unsafe",category:"SaaS"};
     Object.defineProperty(input,"description",{enumerable:true,get(){calls+=1;return "unsafe";}});

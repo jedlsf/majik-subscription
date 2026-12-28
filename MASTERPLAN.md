@@ -19,6 +19,7 @@ majik-subscription/
 ├── .gitignore
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── ENTITLEMENTS.md
 │   └── PROTOCOL.md
 ├── src/
 │   ├── core/
@@ -103,7 +104,7 @@ majik-subscription/
 | src/core/types | Branded plan ID and JSON-compatible custom attributes |
 | src/core/factory | Factory defaults and constructor input normalization |
 | src/core/pricing | Component normalization, tiering, add-ons and quote calculation |
-| src/core/entitlements | Feature, seat and usage allowance validation |
+| src/core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
 | src/core/costing | Fixed and variable cost estimation |
 | src/core/planning | Monthly subscriber forecast normalization |
 | src/core/finance | Derived MRR/ARR and monthly financial estimates |
@@ -143,7 +144,7 @@ majik-subscription/
 
 **Modular pricing.** One price plan has one currency and one interval. Components include fixed, unit, usage, volume-tiered, graduated-tiered and extension kinds. Components may be recurring or one-time. Add-ons group components and define selection quantities. Adjustments are fixed or percentage discounts/surcharges. Taxes are explicit quote inputs.
 
-**Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. The consuming application enforces them.
+**Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. Pure evaluators return feature-access, seat-allocation and current-period usage decisions. Usage above the included allowance is reported separately from a configured hard maximum. Rollover is capped, consumed before the current-period base quota and never compounds prior carryover. The consuming application owns authorization, metering, period resolution, persistence and atomic enforcement; the SDK does not make stateful access decisions.
 
 **Costing and planning.** The target costing model itemizes resources with categories, explicit units and periods, fixed/per-subscriber/measured/tiered drivers, direct or shared allocation, and cost-of-service versus operating-expense treatment. Planning uses unambiguous opening/new/churned/average-active subscriber inputs and caller-supplied aggregate recurring-revenue movements.
 
@@ -153,9 +154,13 @@ majik-subscription/
 
 Phase 0 establishes the MajikSKU-derived catalogue domain, caller-owned identity, ESM package boundaries, safe data handling, validation, serialization and public factory generics. Phase 1 establishes validated billing intervals and modular quotes for fixed, unit, usage, volume, graduated, add-on, adjustment, tax and runtime extension pricing. The implementation is complete; typecheck, test, build and external-consumer verification remain separately tracked in CHECKLIST.md and are not claimed as passed.
 
+## Phase 2 implementation boundary
+
+Phase 2 supplies validated entitlement definitions and deterministic, side-effect-free evaluators for feature availability, seat allocation and per-period usage allowances. It includes capped carryover calculations and integration guidance for application-owned enforcement. It does not add customer agreements, authorization, usage-event ingestion, persistence, clocks or concurrent quota reservation. Implementation completion is tracked separately from local typecheck, test, build and external-consumer verification in CHECKLIST.md.
+
 ## Subscription economics design
 
-See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed costing dimensions, resource drivers, shared-cost allocation, revenue adjustment semantics, subscription metrics, formulas and acceptance criteria. This design is a prerequisite to the next implementation phase; it does not claim that the expanded APIs are implemented.
+See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed costing dimensions, resource drivers, shared-cost allocation, revenue adjustment semantics, subscription metrics, formulas and acceptance criteria. This design is the prerequisite for Phase 3 and Phase 4 implementation; it does not claim those expanded APIs are implemented.
 
 ## Approaches considered
 

@@ -40,7 +40,7 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/constants | Classification, lifecycle, schema version and bounds |
 | core/types | Branded ID and JSON-compatible custom attributes |
 | core/pricing | Pricing normalization and quote calculation |
-| core/entitlements | Feature, seat and usage allowance validation |
+| core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
 | core/costing | Resource-level cost normalization, quantity drivers, shared-pool allocation and estimates |
 | core/planning | Unambiguous opening/new/churned/average-active subscriber forecasts |
 | core/finance | Net MRR/ARR, profitability, churn/retention, ARPU and monthly scenarios |
@@ -75,7 +75,9 @@ The plan stores a stable extension key and JSON configuration, not executable co
 
 ## Entitlements
 
-Feature, seat and usage entitlements describe the commercial access a plan includes. The application owns authentication, authorization, event metering, usage reconciliation and concurrent quota enforcement.
+Feature, seat and usage entitlements describe the commercial access a plan includes. Pure evaluators report whether a feature is granted, how requested seats compare with included and maximum capacity, and how current-period measured usage compares with included quota, rollover balance and optional hard cap. Missing feature grants and missing seat policies fail closed. An omitted seat maximum means no plan-level hard cap; seats above the included allocation are reported separately.
+
+For usage, overage above the included allowance is distinct from excess above the optional hard maximum. The application may bill or otherwise handle overage up to the hard cap; consumption above the hard cap is outside the plan limit. Prior carryover is consumed first and expires at period end; only unused base included units may roll forward, bounded by the configured carryover cap and total-period maximum headroom. This prevents carryover from compounding across periods. The SDK does not resolve period boundaries, ingest events, persist counters, authorize subjects or reserve quota. The application owns authentication, authorization, event metering, usage reconciliation, persistence and concurrent quota enforcement. See [Entitlements and Usage Policies](ENTITLEMENTS.md) for examples.
 
 ## Costing and finance
 

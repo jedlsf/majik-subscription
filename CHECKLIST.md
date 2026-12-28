@@ -38,9 +38,14 @@
 
 ## Entitlements, costing and planning
 
-- [x] Feature entitlement flags.
-- [x] Included and maximum seat allowances.
-- [x] Usage allowances, limits and rollover.
+- [x] Feature entitlement flags with explicit fail-closed evaluation for disabled or unconfigured features.
+- [x] Included and maximum seat allowances with additional-seat and remaining-capacity evaluation.
+- [x] Usage allowances with day/week/month/year periods, included quotas and optional hard total-period limits.
+- [x] Usage evaluation reports accepted/discarded carryover, remaining included units, overage and hard-maximum excess.
+- [x] Rollover consumes prior carryover first and carries only unused base included units; prior carryover never compounds.
+- [x] Pure feature, seat and usage evaluators are available as public functions and MajikSubscription convenience methods.
+- [x] Entitlement normalization validates aggregate definition bounds, identifiers, supported fields and quantity ranges.
+- [x] Application-owned enforcement boundaries and integration examples documented.
 - [ ] Resource-level costing categories, drivers, units and billing intervals.
 - [ ] Fixed, per-subscriber, measured-unit and tiered cost rates.
 - [ ] Direct resource attribution and auditable shared-pool allocation.
@@ -74,7 +79,9 @@
 - [x] Pricing tests for fixed, unit, usage rounding, volume, graduated tiers, add-ons, adjustments, taxes, extensions and currency behavior.
 - [x] Pricing tests for hostile quote inputs, unknown quantity keys, duplicate IDs, bounds and discount overflow.
 - [x] Domain tests for factory defaults, currency transitions, rollback, JSON round-trip and prototype-safe attributes.
-- [x] Entitlement tests.
+- [x] Entitlement tests for feature decisions, fail-closed behavior, seat boundaries, usage overage, hard caps, rollover and hostile inputs.
+- [x] Domain tests for plan-level entitlement evaluator methods.
+- [x] Entitlements and usage policy integration guide.
 - [x] Financial projection and Money serialization tests.
 - [x] Domain inheritance, defaults and accessor-safety tests.
 - [x] README and API reference.

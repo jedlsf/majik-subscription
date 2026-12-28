@@ -7,7 +7,7 @@ import type { SubscriptionId } from "./types/subscription-id.js";
 import type { SubscriptionType as SubscriptionTypeValue } from "./constants/subscription.js";
 import type { SubscriptionPricing, SubscriptionPriceQuote, SubscriptionPriceQuoteInput, SubscriptionPricingExtensionRegistry } from "./contracts/subscription-pricing.js";
 import type { SubscriptionCosting, SubscriptionCostEstimate, SubscriptionCostEstimateInput } from "./contracts/subscription-costing.js";
-import type { SubscriptionEntitlements } from "./contracts/subscription-entitlements.js";
+import type { SubscriptionEntitlements, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageAllowanceEvaluation, SubscriptionUsageEvaluationInput } from "./contracts/subscription-entitlements.js";
 import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
 import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput } from "./contracts/subscription-finance.js";
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
@@ -15,7 +15,7 @@ import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./
 import { assertSubscriptionId } from "./types/subscription-id.js";
 import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
-import { normalizeSubscriptionEntitlements } from "./entitlements/subscription-entitlements.js";
+import { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "./entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting, estimateSubscriptionCosting } from "./costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "./planning/subscription-planning.js";
 import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection } from "./finance/subscription-finance.js";
@@ -128,6 +128,27 @@ export class MajikSubscription<
   /** Replace feature, seat and usage entitlements. */
   setEntitlements(entitlements:SubscriptionEntitlements):this {
     return this.update({metadata:{entitlements:normalizeSubscriptionEntitlements(entitlements)} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+  }
+
+  /** Evaluate one feature key; an absent or disabled grant is denied. */
+  getFeatureAccess(featureId: string): SubscriptionFeatureAccessEvaluation {
+    this.assertValid();
+    return evaluateSubscriptionFeatureAccess(this.metadata.entitlements, featureId);
+  }
+
+  /** Evaluate the requested active seat count against included and maximum seats. */
+  evaluateSeatAllocation(requestedSeats: number): SubscriptionSeatAllocationEvaluation {
+    this.assertValid();
+    return evaluateSubscriptionSeatAllocation(this.metadata.entitlements, requestedSeats);
+  }
+
+  /** Evaluate one meter's current-period usage and rollover balance. */
+  evaluateUsageAllowance(
+    meterId: string,
+    input: SubscriptionUsageEvaluationInput
+  ): SubscriptionUsageAllowanceEvaluation {
+    this.assertValid();
+    return evaluateSubscriptionUsageAllowance(this.metadata.entitlements, meterId, input);
   }
 
   /** Replace the fixed, per-subscriber and per-unit cost model. */

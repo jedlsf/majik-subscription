@@ -74,7 +74,7 @@ const professional = createMajikSubscription({
     ],
     seats: { included: 5, maximum: 100 },
     usage: [
-      { meterId: "storage", unit: "GB", includedUnits: 100, maximumUnits: 1000, period: "month" }
+      { meterId: "storage", unit: "GB", includedUnits: 100, maximumUnits: 1000, period: "month", rollover: { maximumCarryoverUnits: 25 } }
     ]
   }
 });
@@ -91,9 +91,9 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 \`\`\`
 
-## Phase 0 and Phase 1 foundation
+## Implemented phases 0–2
 
-The current implementation provides the MajikSKU-derived subscription-plan domain and modular commercial pricing. The public factory preserves caller-supplied identifier and custom-attribute types. Pricing supports fixed, unit, metered usage, volume and graduated tiers, add-ons, adjustments, explicit tax lines and runtime pricing extensions. See the [API Reference](API_REFERENCE.md) for the implemented contract and the [Roadmap](ROADMAP.md) for phase and verification status.
+The current implementation provides the MajikSKU-derived subscription-plan domain, modular commercial pricing and entitlement policy evaluation. Feature grants fail closed when disabled or unconfigured; seat decisions distinguish included allocations from optional hard caps; usage decisions calculate current-period allowances, capped rollover, remaining included units, overage and hard-maximum excess. The SDK returns pure decisions only. The consuming application owns authentication, authorization, usage metering, period resolution, persistence and atomic enforcement. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
 
 ## Capabilities
 
@@ -109,7 +109,31 @@ The current implementation provides the MajikSKU-derived subscription-plan domai
 | Planning | Caller-supplied monthly active/new/churned subscriber assumptions |
 | Finance | MRR/ARR, one-time revenue, estimated costs, gross profit, margin and monthly projections |
 
-### Pricing behavior
+#
+## Entitlement decisions
+
+```ts
+const feature = professional.getFeatureAccess("sso");
+if (!feature.allowed) throw new Error("This plan does not include SSO.");
+
+const seats = professional.evaluateSeatAllocation(8);
+if (!seats.allowed) throw new Error("The plan seat maximum would be exceeded.");
+console.log("Additional seats:", seats.additionalSeats);
+
+const storage = professional.evaluateUsageAllowance("storage", {
+  consumedUnits: 80,
+  carryoverUnits: 10
+});
+if (!storage.withinLimit) throw new Error("Storage hard maximum exceeded.");
+if (storage.overageUnits > 0) {
+  // Apply the consuming application overage-billing or handling policy.
+}
+// Persist storage.carryoverOutUnits for the next period in the application.
+```
+
+The included allowance is distinct from a hard maximum. Usage above the included allowance is reported as overage for the application to bill or handle; usage above a configured hard maximum is outside the plan limit. Rollover consumes prior-period carryover first, and only unused base included units can roll forward, so old carryover does not compound. Evaluation does not mutate counters or enforce concurrency. See [Entitlements and Usage Policies](docs/ENTITLEMENTS.md) for persistence and authorization integration guidance.
+
+## Pricing behavior
 
 A volume tier chooses one rate and applies it to all measured units. A graduated schedule applies each rate only to units in that tier's band. Tier upper bounds must be strictly ascending and the final tier must be unbounded.
 
@@ -195,6 +219,7 @@ Do not import internal src/core or dist/core implementation paths.
 - [Installation Guide](INSTALLATION_GUIDE.md)
 - [API Reference](API_REFERENCE.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Entitlements and Usage Policies](docs/ENTITLEMENTS.md)
 - [Subscription Economics Design](docs/SUBSCRIPTION_ECONOMICS.md) — resource-level costing, margins, churn and retention metric design
 - [Protocol V1](docs/PROTOCOL.md)
 - [Migration from 1.x](MIGRATION_GUIDE.md)
