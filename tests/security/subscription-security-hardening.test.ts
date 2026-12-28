@@ -85,6 +85,21 @@ describe("MajikSubscription final security hardening", () => {
       amount: "100",
       currency: "PHIL",
     })).toThrow(/three-character ISO currency code/i);
+
+    const oversizedMoney = MajikMoney.fromMinor(
+      BigInt("9".repeat(MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters + 1)),
+      "PHP",
+    );
+    expect(() =>
+      calculateSubscriptionRevenueRetention({
+        openingMRR: oversizedMoney,
+        newMRR: MajikMoney.zero("PHP"),
+        expansionMRR: MajikMoney.zero("PHP"),
+        contractionMRR: MajikMoney.zero("PHP"),
+        churnedMRR: MajikMoney.zero("PHP"),
+        reactivationMRR: MajikMoney.zero("PHP"),
+      }),
+    ).toThrow(/maximum of 256 characters/i);
   });
 
   it("fails closed when hostile Proxy reflection throws", () => {

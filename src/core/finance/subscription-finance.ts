@@ -34,10 +34,11 @@ import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
 
 function requireFinancialMoney(value: unknown, field: string): MajikMoney {
-  if (!(value instanceof MajikMoney)) {
+  const snapshot = cloneSubscriptionData(value, field);
+  if (!(snapshot instanceof MajikMoney)) {
     throw new TypeError(field + " must be a MajikMoney value.");
   }
-  return value;
+  return snapshot;
 }
 
 function snapshotFinancialInput(
