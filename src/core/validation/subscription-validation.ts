@@ -9,6 +9,7 @@ import { normalizeSubscriptionEntitlements } from "../entitlements/subscription-
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "../planning/subscription-planning.js";
 import { assertSubscriptionInterval } from "../utils/subscription-validation.js";
+import { readSubscriptionOwnDataProperties } from "../utils/subscription-data.js";
 /** Validate subscription-owned metadata and settings without mutating the plan. */
 export function validateSubscription<
   TType extends string,
@@ -24,6 +25,47 @@ export function validateSubscription<
       field,
       message: error instanceof Error ? error.message : "is invalid.",
     });
+  try {
+    const metadataSnapshot = readSubscriptionOwnDataProperties(
+      metadata,
+      "metadata",
+      ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning", "sku", "photos", "pricing"],
+      ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning"],
+    );
+    readSubscriptionOwnDataProperties(
+      metadataSnapshot.description,
+      "metadata.description",
+      ["text", "html", "seo"],
+      ["text"],
+    );
+    const billing = readSubscriptionOwnDataProperties(
+      metadataSnapshot.billing,
+      "metadata.billing",
+      ["interval", "trialDays", "cancellationNoticeDays", "proration", "autoRenewByDefault"],
+      ["interval", "proration", "autoRenewByDefault"],
+    );
+    assertSubscriptionInterval(billing.interval, "billing.interval");
+  } catch (e) {
+    add("metadata", e);
+  }
+  try {
+    const settingsSnapshot = readSubscriptionOwnDataProperties(
+      settings,
+      "settings",
+      ["status", "visibility", "system"],
+      ["status", "visibility"],
+    );
+    if (settingsSnapshot.system !== undefined) {
+      readSubscriptionOwnDataProperties(
+        settingsSnapshot.system,
+        "settings.system",
+        ["isRestricted", "restrictedUntil"],
+        ["isRestricted"],
+      );
+    }
+  } catch (e) {
+    add("settings", e);
+  }
   try {
     const cadence = assertSubscriptionInterval(
       metadata.billing.interval,

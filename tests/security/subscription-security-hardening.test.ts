@@ -279,6 +279,10 @@ describe("MajikSubscription final security hardening", () => {
 
     expect(() => plan.getPriceQuote()).toThrow();
     expect(() => plan.toJSON()).toThrow();
+
+    const metadata = plan.metadata as unknown as Record<string, unknown>;
+    metadata.injectedMetadata = "not in V1";
+    expect(() => plan.toJSON()).toThrow(/unsupported property/i);
   });
 
   it("rejects unexpected factory billing and direct-constructor system properties", () => {
