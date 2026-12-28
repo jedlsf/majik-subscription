@@ -100,4 +100,30 @@ describe("MajikSubscription", () => {
     expect(restoredTier).toBe("enterprise");
   });
 
+  it("returns a detached JSON snapshot and preserves nested Money serialization", () => {
+    const plan = createMajikSubscription({
+      id: "snapshot-plan",
+      name: "Snapshot plan",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{
+          id: "base",
+          name: "Base",
+          kind: "fixed",
+          amount: MajikMoney.fromMajor(500, "PHP")
+        }]
+      }
+    });
+    const snapshot = plan.toJSON();
+    expect(snapshot.metadata).not.toBe(plan.metadata);
+    expect(snapshot.metadata.pricing).not.toBe(plan.metadata.pricing);
+    const component = snapshot.metadata.pricing?.components[0];
+    expect(component?.kind).toBe("fixed");
+    if (component?.kind === "fixed") expect(component.amount).toBeInstanceOf(MajikMoney);
+    expect(JSON.stringify(snapshot)).toContain('"__type":"MajikMoney"');
+    expect(MajikSubscription.parseFromJSON(JSON.stringify(snapshot)).getPriceQuote().total.toMajor()).toBe(500);
+  });
+
 });
