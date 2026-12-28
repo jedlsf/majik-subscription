@@ -21,6 +21,9 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | setPricing(pricing) | Replace normalized pricing; interval must match billing terms. An empty costing model adopts the new pricing currency; configured cost lines prevent cross-currency updates. |
 | setBilling(billing) | Replace billing terms and synchronize an existing pricing interval. |
 | setEntitlements(entitlements) | Replace feature, seat and usage entitlements. |
+| getFeatureAccess(featureId) | Evaluate one feature grant; disabled or unconfigured features are denied. |
+| evaluateSeatAllocation(requestedSeats) | Calculate included seats, additional seats, remaining capacity and hard-maximum eligibility. |
+| evaluateUsageAllowance(meterId, input) | Calculate included quota, accepted carryover, overage, hard-maximum excess and next-period carryover. |
 | setCosting(costing) | Replace the delivery cost model. |
 | setPlanning(planning) | Replace monthly subscriber forecasts. |
 | getPriceQuote(input?, extensions?) | Quote prices, add-ons, adjustments and explicit taxes. |
@@ -63,7 +66,11 @@ Quote inputs are cloned through the bounded data boundary; accessors, unsupporte
 
 ## Entitlements
 
-normalizeSubscriptionEntitlements(value) validates feature flags, seat allowances and usage entitlements. The application owns authorization and enforcement.
+`normalizeSubscriptionEntitlements(value)` validates and detaches feature grants, seat allocations and usage policies. The pure evaluators are `evaluateSubscriptionFeatureAccess(entitlements, featureId)`, `evaluateSubscriptionSeatAllocation(entitlements, requestedSeats)` and `evaluateSubscriptionUsageAllowance(entitlements, meterId, input)`. Equivalent convenience methods are available on `MajikSubscription`.
+
+Feature decisions deny disabled or unconfigured features. Seat decisions report included seats separately from additional seats; an omitted maximum means there is no plan-level hard cap, while an absent seat policy fails closed. For usage, `maximumUnits` is a hard total-period cap; it is distinct from the included allowance. Consumption above included units is reported as overage, while `withinLimit` only becomes false when total consumption exceeds the hard maximum. Rollover is accepted only when configured, capped by both `maximumCarryoverUnits` and any remaining hard-maximum headroom, consumed before the current period base allowance, and limited to unused base included units when calculating the next carryover. Previous carryover expires instead of compounding. See [Entitlements and Usage Policies](docs/ENTITLEMENTS.md) for worked examples.
+
+The evaluators do not read clocks, persist usage, authorize a user or reserve quota. The consuming application owns the agreement state, period boundaries, authentication, authorization, metering, persistence and atomic/concurrent enforcement.
 
 ## Costing
 
@@ -83,7 +90,7 @@ calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input)
 
 ## Public contracts
 
-Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionCosting, SubscriptionCostEstimate, SubscriptionPlanning, SubscriptionMonthlyForecast, SubscriptionMonthlyProjection, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
+Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostEstimate, SubscriptionPlanning, SubscriptionMonthlyForecast, SubscriptionMonthlyProjection, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
 
 ## Constants
 

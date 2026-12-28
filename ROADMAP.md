@@ -24,12 +24,19 @@ Implementation status is complete for this phase. Typecheck, test, build and ext
 
 Implementation status is complete for this phase. Typecheck, test, build and external-consumer verification are tracked separately in CHECKLIST.md and must not be considered passed until executed.
 
-## Phase 2 — Entitlements and usage policies
+## Phase 2 — Entitlements and usage policies — implementation complete; verification pending
 
-- Model feature availability.
-- Add seat caps and included allocations.
-- Add usage quota periods, limits and rollover.
-- Provide integration examples for application-owned enforcement.
+- [x] Model feature availability with enabled, disabled and unconfigured decisions; unconfigured features fail closed.
+- [x] Evaluate included seats, additional seats and optional hard maximums; unconfigured seat policies fail closed.
+- [x] Evaluate usage allowances by day/week/month/year policy, current-period consumption and optional hard maximums.
+- [x] Calculate rollover input/output with a maximum carryover cap and total-period maximum headroom.
+- [x] Distinguish included-allowance overage from hard-maximum excess so applications can bill or reject overage deliberately.
+- [x] Consume prior carryover before base allowance and carry only unused base included units to avoid compounding.
+- [x] Expose pure evaluators and MajikSubscription convenience methods.
+- [x] Provide application-owned authorization, metering, persistence and atomic-enforcement examples.
+- [x] Cover entitlement boundaries, malformed policies, duplicate identifiers, overages, rollover and accessor-safety in tests.
+
+Implementation status is complete for this phase. Typecheck, test, build and external-consumer verification are tracked separately in CHECKLIST.md and must not be considered passed until executed.
 
 ## Phase 3 — Detailed costing and subscription unit economics
 
