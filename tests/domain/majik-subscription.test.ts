@@ -21,6 +21,8 @@ describe("MajikSubscription", () => {
   });
   it("preserves caller-supplied identifiers and supplies complete plan defaults", () => {
     const plan = createMajikSubscription({ id: "my-stable-plan", name: "Plan", category: "SaaS" });
+    const literalId: "my-stable-plan" = plan.id;
+    expect(literalId).toBe("my-stable-plan");
     expect(plan.id).toBe("my-stable-plan");
     expect(plan.metadata.billing.interval).toEqual({ unit: "month", count: 1 });
     expect(plan.metadata.costing.currency).toBe("PHP");
