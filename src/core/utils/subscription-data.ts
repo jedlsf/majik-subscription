@@ -60,7 +60,7 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   }
   const canonical = restored.toJSON();
   if (canonical.amount !== amount || canonical.currency !== currency || canonical.__type !== type) {
-    fail(path, "contains a non-canonical MajikMoney DTO.");
+    fail(path, "is not in canonical form as a MajikMoney DTO.");
   }
   return { __type: "MajikMoney", amount, currency };
 }
@@ -232,13 +232,15 @@ export function readSubscriptionOwnDataProperties(
   let keys: PropertyKey[];
   try { keys = Reflect.ownKeys(value); }
   catch { throw new TypeError(field + " contains unreadable properties."); }
-  if (keys.length > allowedKeys.length) throw new TypeError(field + " contains too many properties.");
   const allowed = new Set(allowedKeys);
-  const output: Record<string, unknown> = {};
   for (const key of keys) {
     if (typeof key !== "string" || !allowed.has(key)) {
       throw new TypeError(field + " contains an unsupported property " + String(key) + ".");
     }
+  }
+  if (keys.length > allowedKeys.length) throw new TypeError(field + " contains too many properties.");
+  const output: Record<string, unknown> = {};
+  for (const key of keys) {
     const descriptor = ownDescriptor(value, key, field + "." + key);
     Object.defineProperty(output, key, {
       value: descriptor.value,

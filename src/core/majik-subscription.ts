@@ -93,7 +93,7 @@ export class MajikSubscription<
           MAJIK_SUBSCRIPTION_LIMITS.capabilities,
           "init.capabilities"
         );
-    const snapshot = cloneSubscriptionData(initSnapshot, "subscription init") as MajikSubscriptionInit<TType,TId,TAttributes,TCapability>;
+    const snapshot = cloneSubscriptionData(initSnapshot, "subscription init") as unknown as MajikSubscriptionInit<TType,TId,TAttributes,TCapability>;
     super(makeBaseInit(snapshot));
     this.metadata=normalizeMetadata(cloneSubscriptionData(requireSubscriptionOwnDataProperty(snapshot,"metadata","init.metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
     this.settings=cloneSubscriptionData(requireSubscriptionOwnDataProperty(snapshot,"settings","init.settings"),"init.settings") as SubscriptionSettings;

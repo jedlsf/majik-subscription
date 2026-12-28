@@ -45,7 +45,7 @@ export function createMajikSubscription<
   );
   const capabilities = snapshot.capabilities;
   delete snapshot.capabilities;
-  const input = cloneSubscriptionData(snapshot, "subscription factory input") as
+  const input = cloneSubscriptionData(snapshot, "subscription factory input") as unknown as
     CreateMajikSubscriptionInput<TType, TId, TAttributes, TCapability>;
   const id = input.id;
   assertSubscriptionId(id);

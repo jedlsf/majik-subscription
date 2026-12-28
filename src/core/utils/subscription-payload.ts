@@ -70,10 +70,11 @@ export function migrateSubscriptionPayload(
   input: unknown,
   migrations: readonly SubscriptionPayloadMigration[] = []
 ): Record<string, unknown> {
-  let current = parsePayloadInput(input);
-  if (!isSubscriptionPlainRecord(current)) {
+  const initial = parsePayloadInput(input);
+  if (!isSubscriptionPlainRecord(initial)) {
     throw new TypeError("Subscription payload must be a plain object.");
   }
+  let current: Record<string, unknown> = initial;
 
   const versionValue = readSubscriptionOwnDataProperty(current, "schemaVersion", "subscription payload.schemaVersion");
   if (!versionValue.present || typeof versionValue.value !== "number" ||
