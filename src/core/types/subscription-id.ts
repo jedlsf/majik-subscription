@@ -5,10 +5,12 @@ export type SubscriptionId = string & {
 };
 /** Return whether a value is a valid caller-supplied subscription plan identifier. */
 export function isSubscriptionId(value: unknown): value is SubscriptionId {
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     value.length > 0 &&
     value.trim() === value &&
-    value.length <= 128;
+    value.length <= 128
+  );
 }
 
 /** Validate and brand a caller-supplied subscription plan identifier. */

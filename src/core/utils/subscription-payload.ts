@@ -4,7 +4,10 @@ import type { MajikSubscriptionJSON } from "../contracts/subscription-serializat
 import type { SubscriptionAttributes } from "../types/subscription-attributes.js";
 import type { SubscriptionId } from "../types/subscription-id.js";
 import type { SubscriptionType } from "../constants/subscription.js";
-import { MAJIK_SUBSCRIPTION_LIMITS, MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "../constants/subscription.js";
+import {
+  MAJIK_SUBSCRIPTION_LIMITS,
+  MAJIK_SUBSCRIPTION_SCHEMA_VERSION,
+} from "../constants/subscription.js";
 import { createMajikSubscription } from "../factory/create-majik-subscription.js";
 import { MajikSubscription } from "../majik-subscription.js";
 import { assertSubscriptionV1Envelope } from "../protocol/subscription-protocol.js";
@@ -14,7 +17,7 @@ import {
   readSubscriptionOwnDataProperty,
   readSubscriptionOwnDataProperties,
   readBoundedSubscriptionArrayEntries,
-  isSubscriptionPlainRecord
+  isSubscriptionPlainRecord,
 } from "./subscription-data.js";
 
 export interface SubscriptionPayloadMigration {
@@ -42,12 +45,18 @@ export interface SubscriptionPayloadInspection {
 }
 
 function parsePayloadInput(input: unknown): unknown {
-  if (typeof input !== "string") return cloneSubscriptionData(input, "subscription payload");
+  if (typeof input !== "string")
+    return cloneSubscriptionData(input, "subscription payload");
   if (input.length > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength) {
-    throw new RangeError("Subscription JSON exceeds the maximum supported length.");
+    throw new RangeError(
+      "Subscription JSON exceeds the maximum supported length.",
+    );
   }
-  try { return JSON.parse(input) as unknown; }
-  catch { throw new SyntaxError("Subscription payload is not valid JSON."); }
+  try {
+    return JSON.parse(input) as unknown;
+  } catch {
+    throw new SyntaxError("Subscription payload is not valid JSON.");
+  }
 }
 
 /** Create a typed V1 JSON payload from the convenient factory input. */
@@ -55,11 +64,13 @@ export function buildSubscriptionPayload<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
   TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
-  TCapability extends MajikSKUCapability = MajikSKUCapability
+  TCapability extends MajikSKUCapability = MajikSKUCapability,
 >(
-  input: CreateMajikSubscriptionInput<TType, TId, TAttributes, TCapability>
+  input: CreateMajikSubscriptionInput<TType, TId, TAttributes, TCapability>,
 ): MajikSubscriptionJSON<TType, TId, TAttributes> {
-  return createMajikSubscription<TType, TId, TAttributes, TCapability>(input).toJSON();
+  return createMajikSubscription<TType, TId, TAttributes, TCapability>(
+    input,
+  ).toJSON();
 }
 
 /**
@@ -68,7 +79,7 @@ export function buildSubscriptionPayload<
  */
 export function migrateSubscriptionPayload(
   input: unknown,
-  migrations: readonly SubscriptionPayloadMigration[] = []
+  migrations: readonly SubscriptionPayloadMigration[] = [],
 ): Record<string, unknown> {
   const initial = parsePayloadInput(input);
   if (!isSubscriptionPlainRecord(initial)) {
@@ -76,17 +87,27 @@ export function migrateSubscriptionPayload(
   }
   let current: Record<string, unknown> = initial;
 
-  const versionValue = readSubscriptionOwnDataProperty(current, "schemaVersion", "subscription payload.schemaVersion");
-  if (!versionValue.present || typeof versionValue.value !== "number" ||
-    !Number.isSafeInteger(versionValue.value) || versionValue.value < 0) {
-    throw new TypeError("Subscription payload.schemaVersion must be a safe integer.");
+  const versionValue = readSubscriptionOwnDataProperty(
+    current,
+    "schemaVersion",
+    "subscription payload.schemaVersion",
+  );
+  if (
+    !versionValue.present ||
+    typeof versionValue.value !== "number" ||
+    !Number.isSafeInteger(versionValue.value) ||
+    versionValue.value < 0
+  ) {
+    throw new TypeError(
+      "Subscription payload.schemaVersion must be a safe integer.",
+    );
   }
   let version = versionValue.value;
 
   const entries = readBoundedSubscriptionArrayEntries(
     migrations,
     MAJIK_SUBSCRIPTION_DATA_LIMITS.migrations,
-    "subscription migrations"
+    "subscription migrations",
   );
   const byVersion = new Map<number, SubscriptionPayloadMigration>();
   let previousFromVersion = -1;
@@ -95,7 +116,7 @@ export function migrateSubscriptionPayload(
       entries[index],
       "subscription migrations[" + index + "]",
       ["fromVersion", "toVersion", "migrate"],
-      ["fromVersion", "toVersion", "migrate"]
+      ["fromVersion", "toVersion", "migrate"],
     );
     const fromVersion = data.fromVersion;
     const toVersion = data.toVersion;
@@ -109,37 +130,67 @@ export function migrateSubscriptionPayload(
       toVersion <= fromVersion ||
       typeof migrate !== "function"
     ) {
-      throw new TypeError("Each subscription migration requires valid increasing versions and a migrate function.");
+      throw new TypeError(
+        "Each subscription migration requires valid increasing versions and a migrate function.",
+      );
     }
     if (fromVersion <= previousFromVersion) {
-      throw new TypeError("Subscription migrations must be ordered by strictly increasing source version.");
+      throw new TypeError(
+        "Subscription migrations must be ordered by strictly increasing source version.",
+      );
     }
     previousFromVersion = fromVersion;
     byVersion.set(fromVersion, {
       fromVersion,
       toVersion,
-      migrate: migrate as SubscriptionPayloadMigration["migrate"]
+      migrate: migrate as SubscriptionPayloadMigration["migrate"],
     });
   }
 
   const visited = new Set<number>();
   while (version !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION) {
     if (version > MAJIK_SUBSCRIPTION_SCHEMA_VERSION) {
-      throw new RangeError("Subscription payload schema V" + version + " is newer than this SDK supports.");
+      throw new RangeError(
+        "Subscription payload schema V" +
+          version +
+          " is newer than this SDK supports.",
+      );
     }
-    if (visited.has(version)) throw new TypeError("Subscription migration chain contains a version cycle.");
+    if (visited.has(version))
+      throw new TypeError(
+        "Subscription migration chain contains a version cycle.",
+      );
     visited.add(version);
     const migration = byVersion.get(version);
     if (migration === undefined) {
-      throw new RangeError("No subscription migration is registered from schema V" + version + ".");
+      throw new RangeError(
+        "No subscription migration is registered from schema V" + version + ".",
+      );
     }
-    const migrated = migration.migrate(cloneSubscriptionData(current, "subscription migration input"));
+    const migrated = migration.migrate(
+      cloneSubscriptionData(current, "subscription migration input"),
+    );
     if (!isSubscriptionPlainRecord(migrated)) {
-      throw new TypeError("Subscription migration from V" + version + " must return a plain payload object.");
+      throw new TypeError(
+        "Subscription migration from V" +
+          version +
+          " must return a plain payload object.",
+      );
     }
-    const migratedVersion = readSubscriptionOwnDataProperty(migrated, "schemaVersion", "subscription migration output.schemaVersion");
-    if (!migratedVersion.present || migratedVersion.value !== migration.toVersion) {
-      throw new TypeError("Subscription migration must set schemaVersion to V" + migration.toVersion + ".");
+    const migratedVersion = readSubscriptionOwnDataProperty(
+      migrated,
+      "schemaVersion",
+      "subscription migration output.schemaVersion",
+    );
+    if (
+      !migratedVersion.present ||
+      migratedVersion.value !== migration.toVersion
+    ) {
+      throw new TypeError(
+        "Subscription migration must set schemaVersion to V" +
+          migration.toVersion +
+          ".",
+      );
     }
     current = cloneSubscriptionData(migrated, "subscription migration output");
     version = migration.toVersion;
@@ -153,21 +204,25 @@ export function migrateSubscriptionPayload(
 export function parseSubscriptionPayload<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
-  TAttributes extends SubscriptionAttributes = SubscriptionAttributes
+  TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
 >(
   input: unknown,
-  migrations: readonly SubscriptionPayloadMigration[] = []
+  migrations: readonly SubscriptionPayloadMigration[] = [],
 ): MajikSubscription<TType, TId, TAttributes> {
   const migrationEntries = readBoundedSubscriptionArrayEntries(
     migrations,
     MAJIK_SUBSCRIPTION_DATA_LIMITS.migrations,
-    "subscription migrations"
+    "subscription migrations",
   );
-  const migrated = migrationEntries.length > 0
-    ? migrateSubscriptionPayload(input, migrationEntries as readonly SubscriptionPayloadMigration[])
-    : input;
+  const migrated =
+    migrationEntries.length > 0
+      ? migrateSubscriptionPayload(
+          input,
+          migrationEntries as readonly SubscriptionPayloadMigration[],
+        )
+      : input;
   return MajikSubscription.parseFromJSON<TType, TId, TAttributes>(
-    migrated as string | MajikSubscriptionJSON<TType, TId, TAttributes>
+    migrated as string | MajikSubscriptionJSON<TType, TId, TAttributes>,
   );
 }
 
@@ -175,13 +230,16 @@ export function parseSubscriptionPayload<
 export function serializeSubscriptionPayload<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
-  TAttributes extends SubscriptionAttributes = SubscriptionAttributes
+  TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
 >(
-  input: MajikSubscription<TType, TId, TAttributes> | MajikSubscriptionJSON<TType, TId, TAttributes>
+  input:
+    | MajikSubscription<TType, TId, TAttributes>
+    | MajikSubscriptionJSON<TType, TId, TAttributes>,
 ): string {
-  const plan = input instanceof MajikSubscription
-    ? input
-    : MajikSubscription.parseFromJSON<TType, TId, TAttributes>(input);
+  const plan =
+    input instanceof MajikSubscription
+      ? input
+      : MajikSubscription.parseFromJSON<TType, TId, TAttributes>(input);
   return JSON.stringify(plan.toJSON());
 }
 
@@ -198,7 +256,7 @@ export function isSubscriptionPayload(value: unknown): boolean {
 /** Inspect protocol and high-level plan content without mutating the source payload. */
 export function inspectSubscriptionPayload(
   input: unknown,
-  migrations: readonly SubscriptionPayloadMigration[] = []
+  migrations: readonly SubscriptionPayloadMigration[] = [],
 ): SubscriptionPayloadInspection {
   let schemaVersion: number | undefined;
   let baseSchemaVersion: number | undefined;
@@ -206,9 +264,13 @@ export function inspectSubscriptionPayload(
     const raw = parsePayloadInput(input);
     if (isSubscriptionPlainRecord(raw)) {
       const version = readSubscriptionOwnDataProperty(raw, "schemaVersion");
-      const baseVersion = readSubscriptionOwnDataProperty(raw, "baseSchemaVersion");
+      const baseVersion = readSubscriptionOwnDataProperty(
+        raw,
+        "baseSchemaVersion",
+      );
       if (typeof version.value === "number") schemaVersion = version.value;
-      if (typeof baseVersion.value === "number") baseSchemaVersion = baseVersion.value;
+      if (typeof baseVersion.value === "number")
+        baseSchemaVersion = baseVersion.value;
     }
     const plan = parseSubscriptionPayload(raw, migrations);
     const pricing = plan.metadata.pricing;
@@ -226,14 +288,18 @@ export function inspectSubscriptionPayload(
       addOnCount: pricing?.addOns?.length ?? 0,
       featureCount: plan.metadata.entitlements.features.length,
       forecastCount: plan.metadata.planning.forecasts.length,
-      issues: Object.freeze([])
+      issues: Object.freeze([]),
     });
   } catch (error) {
     return Object.freeze({
       valid: false,
       ...(schemaVersion === undefined ? {} : { schemaVersion }),
       ...(baseSchemaVersion === undefined ? {} : { baseSchemaVersion }),
-      issues: Object.freeze([error instanceof Error ? error.message : "Subscription payload is invalid."])
+      issues: Object.freeze([
+        error instanceof Error
+          ? error.message
+          : "Subscription payload is invalid.",
+      ]),
     });
   }
 }
@@ -245,10 +311,13 @@ export function inspectSubscriptionPayload(
 export function upgradeSubscriptionPayload<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
-  TAttributes extends SubscriptionAttributes = SubscriptionAttributes
+  TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
 >(
   input: unknown,
-  migrations: readonly SubscriptionPayloadMigration[] = []
+  migrations: readonly SubscriptionPayloadMigration[] = [],
 ): MajikSubscriptionJSON<TType, TId, TAttributes> {
-  return parseSubscriptionPayload<TType, TId, TAttributes>(input, migrations).toJSON();
+  return parseSubscriptionPayload<TType, TId, TAttributes>(
+    input,
+    migrations,
+  ).toJSON();
 }

@@ -27,7 +27,7 @@ export function validateSubscription<
   try {
     const cadence = assertSubscriptionInterval(
       metadata.billing.interval,
-      "billing.interval"
+      "billing.interval",
     );
     if (
       metadata.billing.trialDays !== undefined &&
