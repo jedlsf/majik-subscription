@@ -213,10 +213,6 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
     if (ancestors.has(input)) fail(path, "must not contain circular references.");
     ancestors.add(input);
     try {
-      let keys: PropertyKey[];
-      try { keys = Reflect.ownKeys(input); }
-      catch { fail(path, "contains unreadable properties."); }
-
       let isArray = false;
       try { isArray = Array.isArray(input); }
       catch { fail(path, "cannot be inspected safely."); }
@@ -229,6 +225,9 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
           length > MAJIK_SUBSCRIPTION_DATA_LIMITS.arrayEntries) {
           throw new RangeError(path + " exceeds the supported array length.");
         }
+        let keys: PropertyKey[];
+        try { keys = Reflect.ownKeys(array); }
+        catch { fail(path, "contains unreadable properties."); }
 
         const hasSafeToJSON = keys.includes("toJSON");
         if (hasSafeToJSON) {
@@ -266,6 +265,9 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
       if (!isSubscriptionPlainRecord(input)) {
         fail(path, "must contain only plain objects, arrays, primitives or MajikMoney values.");
       }
+      let keys: PropertyKey[];
+      try { keys = Reflect.ownKeys(input); }
+      catch { fail(path, "contains unreadable properties."); }
       if (keys.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
         throw new RangeError(path + " exceeds the object property limit.");
       }
@@ -382,6 +384,12 @@ export function readSubscriptionOwnDataProperties(
   } catch {
     throw new TypeError(field + " contains unreadable properties.");
   }
+  if (keys.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
+    throw new RangeError(
+      field + " exceeds the object property limit of " +
+      MAJIK_SUBSCRIPTION_DATA_LIMITS.properties + ".",
+    );
+  }
   const allowed = new Set(allowedKeys);
   for (const key of keys) {
     if (typeof key !== "string" || !allowed.has(key)) {
@@ -424,10 +432,8 @@ export function readBoundedSubscriptionArrayEntries(
   }
   if (!array) throw new TypeError(field + " must be an array.");
   const source = value as object;
-  let keys: PropertyKey[];
   let lengthDescriptor: PropertyDescriptor | undefined;
   try {
-    keys = Reflect.ownKeys(source);
     lengthDescriptor = Object.getOwnPropertyDescriptor(source, "length");
   } catch {
     throw new TypeError(field + " contains unreadable properties.");
@@ -444,6 +450,9 @@ export function readBoundedSubscriptionArrayEntries(
     throw new RangeError(
       field + " exceeds the maximum of " + maximum + " entries.",
     );
+  let keys: PropertyKey[];
+  try { keys = Reflect.ownKeys(source); }
+  catch { throw new TypeError(field + " contains unreadable properties."); }
   const hasSafeToJSON = keys.includes("toJSON");
   if (hasSafeToJSON) {
     const descriptor = ownDescriptor(source, "toJSON", field + ".toJSON", false);

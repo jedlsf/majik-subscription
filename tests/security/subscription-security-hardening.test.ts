@@ -8,6 +8,7 @@ import {
   deserializeSubscriptionData,
 } from "../../src/core/utils/subscription-data.js";
 import { normalizeSubscriptionPricing } from "../../src/core/pricing/subscription-pricing.js";
+import { estimateSubscriptionCosting } from "../../src/core/costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "../../src/core/planning/subscription-planning.js";
 import { calculateSubscriptionRevenueRetention } from "../../src/core/finance/subscription-finance.js";
 
@@ -113,6 +114,21 @@ describe("MajikSubscription final security hardening", () => {
 
     expect(() => cloneSubscriptionData(hostile)).toThrow(/unreadable properties/i);
     expect(ownKeysTrapCalls).toBe(1);
+  });
+
+  it("bounds shared-pool assumption maps before walking their entries", () => {
+    const sharedPools = Object.fromEntries(
+      Array.from(
+        { length: MAJIK_SUBSCRIPTION_DATA_LIMITS.properties + 1 },
+        (_, index) => ["pool-" + index, { amount: MajikMoney.zero("PHP") }],
+      ),
+    );
+    expect(() =>
+      estimateSubscriptionCosting(
+        { currency: "PHP", components: [] },
+        { sharedPools },
+      ),
+    ).toThrow(/object property limit/i);
   });
 
   it("applies the UTF-8 payload limit before parsing multibyte JSON input", () => {

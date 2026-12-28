@@ -1,5 +1,6 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
+import { MAJIK_SUBSCRIPTION_DATA_LIMITS } from "../utils/subscription-data.js";
 import type {
   SubscriptionCostAllocationBasis,
   SubscriptionCostBehavior,
@@ -383,8 +384,14 @@ function estimateInputSnapshot(
     if (descriptor.value === undefined) continue;
     if (key === "sharedPools") {
       const pools = record(descriptor.value, "cost estimate input.sharedPools");
+      let poolIds: PropertyKey[];
+      try { poolIds = Reflect.ownKeys(pools); }
+      catch { fail("cost estimate input.sharedPools", "contains unreadable properties."); }
+      if (poolIds.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
+        throw new RangeError("cost estimate input.sharedPools exceeds the object property limit.");
+      }
       const safePools: DataRecord = Object.create(null) as DataRecord;
-      for (const poolId of Reflect.ownKeys(pools)) {
+      for (const poolId of poolIds) {
         if (typeof poolId !== "string")
           fail(
             "cost estimate input.sharedPools",
@@ -400,18 +407,19 @@ function estimateInputSnapshot(
             "cost estimate input.sharedPools." + poolId,
             "must be an enumerable own data property.",
           );
-        const pool = record(
-          poolDescriptor.value,
-          "cost estimate input.sharedPools." + poolId,
-          ["amount", "interval", "numerator", "denominator"],
-        );
+        const poolPath = "cost estimate input.sharedPools." + poolId;
+        const pool = record(poolDescriptor.value, poolPath);
+        let poolFields: PropertyKey[];
+        try { poolFields = Reflect.ownKeys(pool); }
+        catch { fail(poolPath, "contains unreadable properties."); }
+        const allowedPoolFields = new Set(["amount", "interval", "numerator", "denominator"]);
+        if (poolFields.length > allowedPoolFields.size) {
+          fail(poolPath, "contains too many properties.");
+        }
         const safePool: DataRecord = Object.create(null) as DataRecord;
-        for (const field of Reflect.ownKeys(pool)) {
-          if (typeof field !== "string")
-            fail(
-              "cost estimate input.sharedPools." + poolId,
-              "cannot contain symbol keys.",
-            );
+        for (const field of poolFields) {
+          if (typeof field !== "string" || !allowedPoolFields.has(field))
+            fail(poolPath + "." + String(field), "is not a supported property.");
           const fieldDescriptor = Object.getOwnPropertyDescriptor(pool, field);
           if (
             !fieldDescriptor ||
