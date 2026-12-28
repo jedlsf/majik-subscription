@@ -214,11 +214,11 @@ export class MajikSubscription<
       safeMetadata = cloneSubscriptionData(
         liveMetadata,
         "subscription validation metadata",
-      );
+      ) as SubscriptionMetadata<TType,TAttributes>;
       safeSettings = cloneSubscriptionData(
         liveSettings,
         "subscription validation settings",
-      );
+      ) as SubscriptionSettings;
       this.metadata = serializeSubscriptionData(
         safeMetadata,
       ) as unknown as SubscriptionMetadata<TType,TAttributes>;
