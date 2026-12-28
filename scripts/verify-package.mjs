@@ -56,8 +56,22 @@ try {
     ["pack", "--dry-run", "--json", "--ignore-scripts"],
     { cwd: packageRoot },
   );
-  const packReport = JSON.parse(packOutput)[0];
-  assert(packReport && Array.isArray(packReport.files), "npm pack did not return a file manifest.");
+  const parsedPackOutput = JSON.parse(packOutput);
+  // npm 11 emits an array; npm 12 emits an object keyed by package name.
+  const packReports = Array.isArray(parsedPackOutput)
+    ? parsedPackOutput
+    : parsedPackOutput !== null && typeof parsedPackOutput === "object"
+      ? Object.values(parsedPackOutput)
+      : [];
+  assert(
+    packReports.length === 1,
+    "npm pack must return exactly one package report.",
+  );
+  const packReport = packReports[0];
+  assert(
+    packReport && Array.isArray(packReport.files),
+    "npm pack did not return a file manifest.",
+  );
   const packedFiles = new Set(packReport.files.map((file) => file.path));
 
   for (const [exportName, exportTarget] of Object.entries(packageJSON.exports ?? {})) {
