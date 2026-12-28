@@ -30,6 +30,14 @@ Every live MajikMoney instance is projected to the canonical MajikMoney JSON DTO
 
 Pricing components must use the plan currency. Costing currency must match pricing currency when both are used in a financial projection. Resource cost definitions may include categories, fixed/per-subscriber/measured/tiered/shared-pool drivers, charge timing, treatment, attribution and intervals. Period-specific resource quantities and shared-pool allocations are estimate inputs, not serialized plan metadata.
 
+## Payload utility lifecycle
+
+The `@thezelijah/majik-subscription/utils` entry point provides payload construction, parsing, canonical serialization, non-throwing inspection, boolean validation and upgrade helpers. These operate on the same V1 envelope enforced by `MajikSubscription.parseFromJSON`; they do not define a second wire format.
+
+Only V1 is bundled. The migration helper accepts an explicit sequence of caller-supplied transforms with strictly increasing versions and requires each transform to declare its target `schemaVersion`. Missing transformations, ambiguous source versions, cycles, unsupported future versions and invalid resulting V1 envelopes are rejected. The SDK intentionally does not ship guessed migrations for undocumented pre-V1 data.
+
+Runtime capabilities are excluded from the payload. Applications restore runtime capability instances after parsing or payload construction when needed.
+
 ## Extensions
 
 Pricing extension key and JSON configuration may be serialized. Runtime callback functions and callback registries are never serialized.

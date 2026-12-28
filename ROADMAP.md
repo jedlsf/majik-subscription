@@ -90,7 +90,22 @@ Phase 4 implementation scope is complete. Typecheck, Vitest, production build, e
 
 Phase 5 implementation scope is complete. Typecheck, Vitest, production build, npm tarball/export verification, external runtime/declaration verification and independent review remain pending in CHECKLIST.md. Run npm run check in a dependency-installed checkout; no passing verification result is implied.
 
-## Phase 6 — Separate customer agreement domain (future design)
+## Phase 6 — Core architecture and developer-experience refactor — implementation complete; verification pending
+
+- [x] Align folder conventions with MajikProduct and MajikService without flattening the subscription domain modules.
+- [x] Add MajikSKU runtime capabilities with typed constructor/factory inputs and a per-instance registry.
+- [x] Exclude capability instances from catalogue metadata and the V1 protocol envelope.
+- [x] Extract strict V1 envelope validation into a dedicated protocol module.
+- [x] Consolidate bounded clone, Money serialization and Money deserialization into one shared data traversal.
+- [x] Centralize shared record, string, quantity, Money and month validation primitives.
+- [x] Add the `src/core/utils/index.ts` public utility barrel and point the `./utils` package export at `dist/core/utils/index.*`.
+- [x] Add deterministic payload construction, parsing, serialization, inspection, caller-supplied migration and upgrade helpers.
+- [x] Add focused utility/capability tests and extend the isolated package consumer fixture.
+- [x] Update API, README, architecture, protocol, masterplan, checklist and roadmap documentation.
+
+Phase 6 implementation is authored on the refactor branch. Typecheck, Vitest, production build, package export/consumer verification and independent review remain pending until executed locally; no passing result is implied.
+
+## Phase 7 — Separate customer agreement domain (future design)
 
 Potential future scope, intentionally excluded from this plan SDK:
 - Customer-specific subscription agreement identity.

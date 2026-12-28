@@ -6,52 +6,41 @@ import type {
 } from "../contracts/subscription-planning.js";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  assertSubscriptionMonth,
+  assertSubscriptionQuantity,
+  assertSubscriptionRecord,
+} from "../utils/subscription-validation.js";
 
 function month(value: unknown): SubscriptionMonth {
-  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value))
-    throw new TypeError("Forecast month must use YYYY-MM.");
-  return value as SubscriptionMonth;
+  return assertSubscriptionMonth(value, "Forecast month") as SubscriptionMonth;
 }
 
 function subscriberCount(value: unknown, path: string): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    throw new TypeError(
-      path + " must be a bounded non-negative safe integer subscriber count.",
-    );
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path, { integer: true });
 }
 
 function averageCount(value: unknown, path: string): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    throw new TypeError(path + " must be a bounded non-negative number.");
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path);
 }
 
 function normalizeForecast(
   value: unknown,
   index: number,
 ): SubscriptionMonthlyForecast {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("planning.forecasts[" + index + "] must be an object.");
-  const entry = value as SubscriptionMonthlyForecast;
+  const entry = assertSubscriptionRecord(
+    value,
+    "planning.forecasts[" + index + "]",
+  ) as unknown as SubscriptionMonthlyForecast;
   const path = "planning.forecasts[" + index + "]";
   const period = month(entry.month);
   const starting =
     entry.startingSubscribers === undefined
       ? undefined
-      : subscriberCount(entry.startingSubscribers, path + ".startingSubscribers");
+      : subscriberCount(
+          entry.startingSubscribers,
+          path + ".startingSubscribers",
+        );
   const acquired =
     entry.newSubscribers === undefined
       ? 0
@@ -78,12 +67,18 @@ function normalizeForecast(
     legacyAverage !== suppliedAverage
   ) {
     throw new TypeError(
-      path + ".activeSubscribers and averageActiveSubscribers must match when both are supplied.",
+      path +
+        ".activeSubscribers and averageActiveSubscribers must match when both are supplied.",
     );
   }
-  if (starting === undefined && legacyAverage === undefined && suppliedAverage === undefined) {
+  if (
+    starting === undefined &&
+    legacyAverage === undefined &&
+    suppliedAverage === undefined
+  ) {
     throw new TypeError(
-      path + " must provide startingSubscribers or an average active subscriber count.",
+      path +
+        " must provide startingSubscribers or an average active subscriber count.",
     );
   }
 
@@ -94,9 +89,7 @@ function normalizeForecast(
       entry.expectedChurnRate < 0 ||
       entry.expectedChurnRate > 1
     ) {
-      throw new TypeError(
-        path + ".expectedChurnRate must be between 0 and 1.",
-      );
+      throw new TypeError(path + ".expectedChurnRate must be between 0 and 1.");
     }
     expectedChurnRate = entry.expectedChurnRate;
   }
@@ -109,7 +102,9 @@ function normalizeForecast(
 
   if (starting !== undefined) {
     if (churned > starting)
-      throw new RangeError(path + ".churnedSubscribers cannot exceed startingSubscribers.");
+      throw new RangeError(
+        path + ".churnedSubscribers cannot exceed startingSubscribers.",
+      );
     const ending = starting + acquired - churned;
     if (
       !Number.isSafeInteger(ending) ||
@@ -117,7 +112,8 @@ function normalizeForecast(
       ending > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
     ) {
       throw new RangeError(
-        path + " produces an ending subscriber count outside the supported range.",
+        path +
+          " produces an ending subscriber count outside the supported range.",
       );
     }
   }
@@ -127,7 +123,9 @@ function normalizeForecast(
     ...(starting === undefined ? {} : { startingSubscribers: starting }),
     newSubscribers: acquired,
     churnedSubscribers: churned,
-    ...(legacyAverage === undefined ? {} : { activeSubscribers: legacyAverage }),
+    ...(legacyAverage === undefined
+      ? {}
+      : { activeSubscribers: legacyAverage }),
     ...(suppliedAverage === undefined
       ? {}
       : { averageActiveSubscribers: suppliedAverage }),
@@ -176,12 +174,11 @@ export function calculateSubscriptionSubscriberMovement(
   const starting = normalized.startingSubscribers;
   const acquired = normalized.newSubscribers ?? 0;
   const churned = normalized.churnedSubscribers ?? 0;
-  const ending =
-    starting === undefined ? null : starting + acquired - churned;
+  const ending = starting === undefined ? null : starting + acquired - churned;
   const average =
     normalized.averageActiveSubscribers ??
     normalized.activeSubscribers ??
-    (starting === undefined ? 0 : ((starting + ending!) / 2));
+    (starting === undefined ? 0 : (starting + ending!) / 2);
   const averageBasis =
     normalized.averageActiveSubscribers !== undefined
       ? "caller-supplied"
@@ -201,7 +198,7 @@ export function calculateSubscriptionSubscriberMovement(
     subscriberGrowthRate:
       starting === undefined || starting === 0
         ? null
-        : ((ending! - starting) / starting),
+        : (ending! - starting) / starting,
     averageActiveSubscribersBasis: averageBasis,
     ...(normalized.expectedChurnRate === undefined
       ? {}

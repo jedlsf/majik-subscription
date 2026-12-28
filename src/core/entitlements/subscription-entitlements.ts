@@ -5,73 +5,67 @@ import type {
   SubscriptionSeatAllocationEvaluation,
   SubscriptionUsageAllowanceEvaluation,
   SubscriptionUsageEntitlement,
-  SubscriptionUsageEvaluationInput
+  SubscriptionUsageEvaluationInput,
 } from "../contracts/subscription-entitlements.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionKeys,
+  assertSubscriptionString,
+  assertSubscriptionQuantity,
+} from "../utils/subscription-validation.js";
 
 type RecordValue = Record<string, unknown>;
 
-function fail(path: string, message: string): never {
-  throw new TypeError(path + " " + message);
-}
-
 function record(value: unknown, path: string): RecordValue {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return fail(path, "must be an object.");
-  }
-  return value as RecordValue;
+  return assertSubscriptionRecord(value, path);
 }
 
-function assertKeys(value: RecordValue, allowed: readonly string[], path: string): void {
-  const allowedSet = new Set(allowed);
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || !allowedSet.has(key)) {
-      fail(path + "." + String(key), "is not a supported property.");
-    }
-  }
+function assertKeys(
+  value: RecordValue,
+  allowed: readonly string[],
+  path: string,
+): void {
+  assertSubscriptionKeys(value, allowed, path);
 }
 
-function boundedString(value: unknown, path: string, maximumLength: number): string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.trim() !== value ||
-    value.length > maximumLength
-  ) {
-    fail(path, "must be a non-empty trimmed string within " + maximumLength + " characters.");
-  }
-  return value;
+function boundedString(
+  value: unknown,
+  path: string,
+  maximumLength: number,
+): string {
+  return assertSubscriptionString(value, path, maximumLength);
 }
 
-function boundedQuantity(value: unknown, path: string, integer = false): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity ||
-    (integer && !Number.isSafeInteger(value))
-  ) {
-    fail(path, integer
-      ? "must be a non-negative safe integer within the configured quantity limit."
-      : "must be a finite non-negative quantity within the configured quantity limit.");
-  }
-  return value;
+function boundedQuantity(
+  value: unknown,
+  path: string,
+  integer = false,
+): number {
+  return assertSubscriptionQuantity(value, path, { allowZero: true, integer });
 }
 
 /** Validate and return a detached feature, seat and usage entitlement definition. */
-export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionEntitlements {
-  const input = record(cloneSubscriptionData(value, "entitlements"), "entitlements");
+export function normalizeSubscriptionEntitlements(
+  value: unknown,
+): SubscriptionEntitlements {
+  const input = record(
+    cloneSubscriptionData(value, "entitlements"),
+    "entitlements",
+  );
   assertKeys(input, ["features", "seats", "usage"], "entitlements");
 
   if (!Array.isArray(input.features)) {
     fail("entitlements.features", "must be an array.");
   }
   const rawFeatures: unknown[] = input.features;
-  const rawUsage: unknown[] | undefined = input.usage === undefined
-    ? undefined
-    : Array.isArray(input.usage)
-      ? input.usage
-      : fail("entitlements.usage", "must be an array when provided.");
+  const rawUsage: unknown[] | undefined =
+    input.usage === undefined
+      ? undefined
+      : Array.isArray(input.usage)
+        ? input.usage
+        : fail("entitlements.usage", "must be an array when provided.");
 
   if (
     rawFeatures.length + (rawUsage?.length ?? 0) >
@@ -85,7 +79,11 @@ export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionE
     const path = "entitlements.features[" + index + "]";
     const feature = record(raw, path);
     assertKeys(feature, ["id", "name", "enabled", "description"], path);
-    const id = boundedString(feature.id, path + ".id", MAJIK_SUBSCRIPTION_LIMITS.idLength);
+    const id = boundedString(
+      feature.id,
+      path + ".id",
+      MAJIK_SUBSCRIPTION_LIMITS.idLength,
+    );
     const name = boundedString(feature.name, path + ".name", 200);
     if (typeof feature.enabled !== "boolean") {
       fail(path + ".enabled", "must be a boolean.");
@@ -94,14 +92,15 @@ export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionE
       throw new RangeError("Duplicate feature entitlement ID " + id + ".");
     }
     featureIds.add(id);
-    const description = feature.description === undefined
-      ? undefined
-      : boundedString(feature.description, path + ".description", 2000);
+    const description =
+      feature.description === undefined
+        ? undefined
+        : boundedString(feature.description, path + ".description", 2000);
     return {
       id,
       name,
       enabled: feature.enabled,
-      ...(description === undefined ? {} : { description })
+      ...(description === undefined ? {} : { description }),
     };
   });
 
@@ -109,73 +108,119 @@ export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionE
   if (input.seats !== undefined) {
     const seatInput = record(input.seats, "entitlements.seats");
     assertKeys(seatInput, ["included", "maximum"], "entitlements.seats");
-    const included = boundedQuantity(seatInput.included, "entitlements.seats.included", true);
-    const maximum = seatInput.maximum === undefined
-      ? undefined
-      : boundedQuantity(seatInput.maximum, "entitlements.seats.maximum", true);
+    const included = boundedQuantity(
+      seatInput.included,
+      "entitlements.seats.included",
+      true,
+    );
+    const maximum =
+      seatInput.maximum === undefined
+        ? undefined
+        : boundedQuantity(
+            seatInput.maximum,
+            "entitlements.seats.maximum",
+            true,
+          );
     if (maximum !== undefined && maximum < included) {
-      fail("entitlements.seats.maximum", "must be greater than or equal to included seats.");
+      fail(
+        "entitlements.seats.maximum",
+        "must be greater than or equal to included seats.",
+      );
     }
     seats = { included, ...(maximum === undefined ? {} : { maximum }) };
   }
 
   const meterIds = new Set<string>();
-  const usage: SubscriptionUsageEntitlement[] | undefined = rawUsage?.map((raw, index) => {
-    const path = "entitlements.usage[" + index + "]";
-    const item = record(raw, path);
-    assertKeys(item, ["meterId", "unit", "includedUnits", "maximumUnits", "period", "rollover"], path);
-    const meterId = boundedString(item.meterId, path + ".meterId", MAJIK_SUBSCRIPTION_LIMITS.idLength);
-    const unit = boundedString(item.unit, path + ".unit", 64);
-    if (!["day", "week", "month", "year"].includes(String(item.period))) {
-      fail(path + ".period", "must be day, week, month or year.");
-    }
-    const includedUnits = boundedQuantity(item.includedUnits, path + ".includedUnits");
-    const maximumUnits = item.maximumUnits === undefined
-      ? undefined
-      : boundedQuantity(item.maximumUnits, path + ".maximumUnits");
-    if (maximumUnits !== undefined && maximumUnits < includedUnits) {
-      fail(path + ".maximumUnits", "must be greater than or equal to included units.");
-    }
-    if (meterIds.has(meterId)) {
-      throw new RangeError("Duplicate usage entitlement meter ID " + meterId + ".");
-    }
-    meterIds.add(meterId);
+  const usage: SubscriptionUsageEntitlement[] | undefined = rawUsage?.map(
+    (raw, index) => {
+      const path = "entitlements.usage[" + index + "]";
+      const item = record(raw, path);
+      assertKeys(
+        item,
+        [
+          "meterId",
+          "unit",
+          "includedUnits",
+          "maximumUnits",
+          "period",
+          "rollover",
+        ],
+        path,
+      );
+      const meterId = boundedString(
+        item.meterId,
+        path + ".meterId",
+        MAJIK_SUBSCRIPTION_LIMITS.idLength,
+      );
+      const unit = boundedString(item.unit, path + ".unit", 64);
+      if (!["day", "week", "month", "year"].includes(String(item.period))) {
+        fail(path + ".period", "must be day, week, month or year.");
+      }
+      const includedUnits = boundedQuantity(
+        item.includedUnits,
+        path + ".includedUnits",
+      );
+      const maximumUnits =
+        item.maximumUnits === undefined
+          ? undefined
+          : boundedQuantity(item.maximumUnits, path + ".maximumUnits");
+      if (maximumUnits !== undefined && maximumUnits < includedUnits) {
+        fail(
+          path + ".maximumUnits",
+          "must be greater than or equal to included units.",
+        );
+      }
+      if (meterIds.has(meterId)) {
+        throw new RangeError(
+          "Duplicate usage entitlement meter ID " + meterId + ".",
+        );
+      }
+      meterIds.add(meterId);
 
-    let rollover: SubscriptionUsageEntitlement["rollover"];
-    if (item.rollover !== undefined) {
-      const rolloverInput = record(item.rollover, path + ".rollover");
-      assertKeys(rolloverInput, ["maximumCarryoverUnits"], path + ".rollover");
-      rollover = {
-        maximumCarryoverUnits: boundedQuantity(
-          rolloverInput.maximumCarryoverUnits,
-          path + ".rollover.maximumCarryoverUnits"
-        )
+      let rollover: SubscriptionUsageEntitlement["rollover"];
+      if (item.rollover !== undefined) {
+        const rolloverInput = record(item.rollover, path + ".rollover");
+        assertKeys(
+          rolloverInput,
+          ["maximumCarryoverUnits"],
+          path + ".rollover",
+        );
+        rollover = {
+          maximumCarryoverUnits: boundedQuantity(
+            rolloverInput.maximumCarryoverUnits,
+            path + ".rollover.maximumCarryoverUnits",
+          ),
+        };
+      }
+
+      return {
+        meterId,
+        unit,
+        includedUnits,
+        ...(maximumUnits === undefined ? {} : { maximumUnits }),
+        period: item.period as SubscriptionUsageEntitlement["period"],
+        ...(rollover === undefined ? {} : { rollover }),
       };
-    }
-
-    return {
-      meterId,
-      unit,
-      includedUnits,
-      ...(maximumUnits === undefined ? {} : { maximumUnits }),
-      period: item.period as SubscriptionUsageEntitlement["period"],
-      ...(rollover === undefined ? {} : { rollover })
-    };
-  });
+    },
+  );
 
   return {
     features,
     ...(seats === undefined ? {} : { seats }),
-    ...(usage === undefined ? {} : { usage })
+    ...(usage === undefined ? {} : { usage }),
   };
 }
 
 /** Evaluate a feature grant; an absent feature key is denied by default. */
 export function evaluateSubscriptionFeatureAccess(
   value: SubscriptionEntitlements,
-  featureId: string
+  featureId: string,
 ): SubscriptionFeatureAccessEvaluation {
-  const id = boundedString(featureId, "featureId", MAJIK_SUBSCRIPTION_LIMITS.idLength);
+  const id = boundedString(
+    featureId,
+    "featureId",
+    MAJIK_SUBSCRIPTION_LIMITS.idLength,
+  );
   const entitlements = normalizeSubscriptionEntitlements(value);
   const feature = entitlements.features.find((item) => item.id === id);
   const enabled = feature?.enabled ?? false;
@@ -184,7 +229,12 @@ export function evaluateSubscriptionFeatureAccess(
     configured: feature !== undefined,
     enabled,
     allowed: enabled,
-    reason: feature === undefined ? "not-configured" : enabled ? "enabled" : "disabled"
+    reason:
+      feature === undefined
+        ? "not-configured"
+        : enabled
+          ? "enabled"
+          : "disabled",
   };
   return Object.freeze(result);
 }
@@ -192,7 +242,7 @@ export function evaluateSubscriptionFeatureAccess(
 /** Evaluate included seats and any hard maximum without mutating plan data. */
 export function evaluateSubscriptionSeatAllocation(
   value: SubscriptionEntitlements,
-  requestedSeats: number
+  requestedSeats: number,
 ): SubscriptionSeatAllocationEvaluation {
   const requested = boundedQuantity(requestedSeats, "requestedSeats", true);
   const entitlements = normalizeSubscriptionEntitlements(value);
@@ -207,15 +257,14 @@ export function evaluateSubscriptionSeatAllocation(
       remainingIncludedSeats: 0,
       excessSeats: requested,
       allowed: false,
-      reason: "not-configured"
+      reason: "not-configured",
     };
     return Object.freeze(result);
   }
 
   const additionalSeats = Math.max(0, requested - policy.included);
-  const excessSeats = policy.maximum === undefined
-    ? 0
-    : Math.max(0, requested - policy.maximum);
+  const excessSeats =
+    policy.maximum === undefined ? 0 : Math.max(0, requested - policy.maximum);
   const result: SubscriptionSeatAllocationEvaluation = {
     configured: true,
     requestedSeats: requested,
@@ -223,13 +272,15 @@ export function evaluateSubscriptionSeatAllocation(
     includedSeatsUsed: Math.min(requested, policy.included),
     additionalSeats,
     remainingIncludedSeats: Math.max(0, policy.included - requested),
-    ...(policy.maximum === undefined ? {} : {
-      maximumSeats: policy.maximum,
-      remainingMaximumSeats: Math.max(0, policy.maximum - requested)
-    }),
+    ...(policy.maximum === undefined
+      ? {}
+      : {
+          maximumSeats: policy.maximum,
+          remainingMaximumSeats: Math.max(0, policy.maximum - requested),
+        }),
     excessSeats,
     allowed: excessSeats === 0,
-    reason: excessSeats > 0 ? "maximum-exceeded" : "within-maximum"
+    reason: excessSeats > 0 ? "maximum-exceeded" : "within-maximum",
   };
   return Object.freeze(result);
 }
@@ -241,59 +292,94 @@ export function evaluateSubscriptionSeatAllocation(
 export function evaluateSubscriptionUsageAllowance(
   value: SubscriptionEntitlements,
   meterId: string,
-  input: SubscriptionUsageEvaluationInput
+  input: SubscriptionUsageEvaluationInput,
 ): SubscriptionUsageAllowanceEvaluation {
-  const id = boundedString(meterId, "meterId", MAJIK_SUBSCRIPTION_LIMITS.idLength);
+  const id = boundedString(
+    meterId,
+    "meterId",
+    MAJIK_SUBSCRIPTION_LIMITS.idLength,
+  );
   const entitlements = normalizeSubscriptionEntitlements(value);
   const policy = entitlements.usage?.find((item) => item.meterId === id);
   if (policy === undefined) {
-    throw new RangeError("No usage entitlement is configured for meter " + id + ".");
+    throw new RangeError(
+      "No usage entitlement is configured for meter " + id + ".",
+    );
   }
 
-  const snapshot = record(cloneSubscriptionData(input, "usage evaluation input"), "usage evaluation input");
-  assertKeys(snapshot, ["consumedUnits", "carryoverUnits"], "usage evaluation input");
-  const consumedUnits = boundedQuantity(snapshot.consumedUnits, "usage evaluation input.consumedUnits");
-  const requestedCarryoverUnits = snapshot.carryoverUnits === undefined
-    ? 0
-    : boundedQuantity(snapshot.carryoverUnits, "usage evaluation input.carryoverUnits");
+  const snapshot = record(
+    cloneSubscriptionData(input, "usage evaluation input"),
+    "usage evaluation input",
+  );
+  assertKeys(
+    snapshot,
+    ["consumedUnits", "carryoverUnits"],
+    "usage evaluation input",
+  );
+  const consumedUnits = boundedQuantity(
+    snapshot.consumedUnits,
+    "usage evaluation input.consumedUnits",
+  );
+  const requestedCarryoverUnits =
+    snapshot.carryoverUnits === undefined
+      ? 0
+      : boundedQuantity(
+          snapshot.carryoverUnits,
+          "usage evaluation input.carryoverUnits",
+        );
 
   if (requestedCarryoverUnits > 0 && policy.rollover === undefined) {
-    fail("usage evaluation input.carryoverUnits", "cannot be supplied when the meter has no rollover policy.");
+    fail(
+      "usage evaluation input.carryoverUnits",
+      "cannot be supplied when the meter has no rollover policy.",
+    );
   }
 
   const rolloverCap = policy.rollover?.maximumCarryoverUnits ?? 0;
-  const maximumRemainder = policy.maximumUnits === undefined
-    ? Number.POSITIVE_INFINITY
-    : Math.max(0, policy.maximumUnits - policy.includedUnits);
-  const carryoverInUnits = Math.min(requestedCarryoverUnits, rolloverCap, maximumRemainder);
+  const maximumRemainder =
+    policy.maximumUnits === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, policy.maximumUnits - policy.includedUnits);
+  const carryoverInUnits = Math.min(
+    requestedCarryoverUnits,
+    rolloverCap,
+    maximumRemainder,
+  );
   const discardedCarryoverUnits = requestedCarryoverUnits - carryoverInUnits;
   const allowedUnits = Math.min(
     policy.maximumUnits ?? Number.POSITIVE_INFINITY,
-    policy.includedUnits + carryoverInUnits
+    policy.includedUnits + carryoverInUnits,
   );
   const remainingUnits = Math.max(0, allowedUnits - consumedUnits);
   const overageUnits = Math.max(0, consumedUnits - allowedUnits);
-  const maximumExceededUnits = policy.maximumUnits === undefined
-    ? 0
-    : Math.max(0, consumedUnits - policy.maximumUnits);
+  const maximumExceededUnits =
+    policy.maximumUnits === undefined
+      ? 0
+      : Math.max(0, consumedUnits - policy.maximumUnits);
 
   // Old carryover expires first; only the current period's unused base allowance rolls.
   const carryoverConsumed = Math.min(consumedUnits, carryoverInUnits);
   const includedConsumed = Math.min(
     policy.includedUnits,
-    Math.max(0, consumedUnits - carryoverConsumed)
+    Math.max(0, consumedUnits - carryoverConsumed),
   );
-  const unusedIncludedUnits = Math.max(0, policy.includedUnits - includedConsumed);
-  const carryoverOutUnits = policy.rollover === undefined
-    ? 0
-    : Math.min(unusedIncludedUnits, rolloverCap, maximumRemainder);
+  const unusedIncludedUnits = Math.max(
+    0,
+    policy.includedUnits - includedConsumed,
+  );
+  const carryoverOutUnits =
+    policy.rollover === undefined
+      ? 0
+      : Math.min(unusedIncludedUnits, rolloverCap, maximumRemainder);
 
   const result: SubscriptionUsageAllowanceEvaluation = {
     meterId: id,
     unit: policy.unit,
     period: policy.period,
     includedUnits: policy.includedUnits,
-    ...(policy.maximumUnits === undefined ? {} : { maximumUnits: policy.maximumUnits }),
+    ...(policy.maximumUnits === undefined
+      ? {}
+      : { maximumUnits: policy.maximumUnits }),
     requestedCarryoverUnits,
     carryoverInUnits,
     discardedCarryoverUnits,
@@ -303,7 +389,7 @@ export function evaluateSubscriptionUsageAllowance(
     overageUnits,
     maximumExceededUnits,
     withinLimit: maximumExceededUnits === 0,
-    carryoverOutUnits
+    carryoverOutUnits,
   };
   return Object.freeze(result);
 }

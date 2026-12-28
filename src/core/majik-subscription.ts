@@ -1,5 +1,7 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import { MajikSKU, MajikSKUValidationResult } from "@thezelijah/majik-sku/majik-sku";
+import { MajikSKUCapabilityRegistry } from "@thezelijah/majik-sku/capabilities";
+import type { MajikSKUCapability } from "@thezelijah/majik-sku/capabilities";
 import type { MajikSKUInit, MajikSKUBaseJSON, MajikSKUDeepReadonly } from "@thezelijah/majik-sku/majik-sku";
 import type { MajikSubscriptionInit, MajikSubscriptionUpdate, SubscriptionMetadata, SubscriptionSettings, SubscriptionBillingTerms } from "./contracts/subscription-domain.js";
 import type { SubscriptionAttributes } from "./types/subscription-attributes.js";
@@ -13,7 +15,16 @@ import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput,
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
 import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
-import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
+import {
+  cloneSubscriptionData,
+  mergeSubscriptionData,
+  serializeSubscriptionData,
+  deserializeSubscriptionData,
+  readSubscriptionOwnDataProperties,
+  readBoundedSubscriptionArrayEntries,
+  requireSubscriptionOwnDataProperty
+} from "./utils/subscription-data.js";
+import { assertSubscriptionV1Envelope } from "./protocol/subscription-protocol.js";
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
 import { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "./entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionCostPerSubscriber } from "./costing/subscription-costing.js";
@@ -21,122 +32,22 @@ import { normalizeSubscriptionPlanning, calculateSubscriptionSubscriberMovement 
 import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection, calculateSubscriptionBreakEvenSubscribers, calculateSubscriptionRevenueRetention, calculateSubscriptionMetrics } from "./finance/subscription-finance.js";
 import { validateSubscription } from "./validation/subscription-validation.js";
 
-function ownData(record:object,key:string):unknown {
-  let descriptor:PropertyDescriptor|undefined;
-  try { descriptor=Object.getOwnPropertyDescriptor(record,key); }
-  catch { throw new TypeError("init."+key+" cannot be inspected safely."); }
-  if(!descriptor||!("value"in descriptor)) throw new TypeError("init."+key+" must be an own data property.");
-  return descriptor.value;
-}
-function makeBaseInit<TType extends string,TId extends string,TAttributes extends SubscriptionAttributes>(
-  init:MajikSubscriptionInit<TType,TId,TAttributes>
+function makeBaseInit<TType extends string,TId extends string,TAttributes extends SubscriptionAttributes,TCapability extends MajikSKUCapability>(
+  init:MajikSubscriptionInit<TType,TId,TAttributes,TCapability>
 ):MajikSKUInit<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
   const snapshot=init;
-  const id=ownData(snapshot,"id") as TId;
+  const id=requireSubscriptionOwnDataProperty(snapshot,"id") as TId;
   assertSubscriptionId(id);
   return {
     id,
-    name:ownData(snapshot,"name") as string,
-    metadata:serializeSubscriptionData(ownData(snapshot,"metadata")) as unknown as SubscriptionMetadata<TType,TAttributes>,
-    settings:ownData(snapshot,"settings") as SubscriptionSettings,
-    ...(Object.getOwnPropertyDescriptor(snapshot,"slug")===undefined?{}:{slug:ownData(snapshot,"slug") as string}),
-    ...(Object.getOwnPropertyDescriptor(snapshot,"timestamp")===undefined?{}:{timestamp:ownData(snapshot,"timestamp") as string}),
-    ...(Object.getOwnPropertyDescriptor(snapshot,"last_update")===undefined?{}:{last_update:ownData(snapshot,"last_update") as string})
+    name:requireSubscriptionOwnDataProperty(snapshot,"name") as string,
+    metadata:serializeSubscriptionData(requireSubscriptionOwnDataProperty(snapshot,"metadata")) as unknown as SubscriptionMetadata<TType,TAttributes>,
+    settings:requireSubscriptionOwnDataProperty(snapshot,"settings") as SubscriptionSettings,
+    ...(Object.getOwnPropertyDescriptor(snapshot,"slug")===undefined?{}:{slug:requireSubscriptionOwnDataProperty(snapshot,"slug") as string}),
+    ...(Object.getOwnPropertyDescriptor(snapshot,"timestamp")===undefined?{}:{timestamp:requireSubscriptionOwnDataProperty(snapshot,"timestamp") as string}),
+    ...(Object.getOwnPropertyDescriptor(snapshot,"last_update")===undefined?{}:{last_update:requireSubscriptionOwnDataProperty(snapshot,"last_update") as string})
   };
 }
-const SUBSCRIPTION_JSON_ENVELOPE_KEYS = [
-  "baseSchemaVersion",
-  "__type",
-  "__object",
-  "id",
-  "slug",
-  "name",
-  "category",
-  "type",
-  "status",
-  "timestamp",
-  "last_update",
-  "metadata",
-  "settings",
-  "schemaVersion",
-] as const;
-
-function assertExactRecordKeys(
-  value: unknown,
-  path: string,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): asserts value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(path + " must be an object.");
-  }
-  const allowed = new Set([...required, ...optional]);
-  const keys = Reflect.ownKeys(value);
-  for (const key of keys) {
-    if (typeof key !== "string" || !allowed.has(key)) {
-      throw new TypeError(path + " contains unsupported property " + String(key) + ".");
-    }
-  }
-  for (const key of required) {
-    if (!Object.prototype.hasOwnProperty.call(value, key)) {
-      throw new TypeError(path + "." + key + " is required.");
-    }
-  }
-}
-
-/** Reject unsupported or contradictory fields instead of silently dropping them. */
-function assertSubscriptionV1Envelope(
-  value: unknown,
-): asserts value is Record<string, unknown> {
-  assertExactRecordKeys(
-    value,
-    "subscription JSON",
-    SUBSCRIPTION_JSON_ENVELOPE_KEYS,
-  );
-  if (
-    value.schemaVersion !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION ||
-    value.baseSchemaVersion !== 1 ||
-    value.__type !== "MajikSubscription" ||
-    value.__object !== "json"
-  ) {
-    throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
-  }
-
-  const metadataRequired = [
-    "category",
-    "type",
-    "description",
-    "attributes",
-    "billing",
-    "entitlements",
-    "costing",
-    "planning",
-  ] as const;
-  const metadata = value.metadata;
-  const settings = value.settings;
-  assertExactRecordKeys(
-    metadata,
-    "subscription JSON.metadata",
-    metadataRequired,
-    ["sku", "photos", "pricing"],
-  );
-  assertExactRecordKeys(
-    settings,
-    "subscription JSON.settings",
-    ["status", "visibility"],
-    ["system"],
-  );
-  if (
-    value.category !== metadata.category ||
-    value.type !== metadata.type ||
-    value.status !== settings.status
-  ) {
-    throw new TypeError(
-      "Subscription JSON base projections must match metadata and settings.",
-    );
-  }
-}
-
 function normalizeMetadata<TType extends string,TAttributes extends SubscriptionAttributes>(value:SubscriptionMetadata<TType,TAttributes>):SubscriptionMetadata<TType,TAttributes> {
   const snapshot=cloneSubscriptionData(value,"subscription metadata");
   const pricing=snapshot.pricing===undefined?undefined:normalizeSubscriptionPricing(snapshot.pricing);
@@ -156,17 +67,45 @@ function normalizeMetadata<TType extends string,TAttributes extends Subscription
 export class MajikSubscription<
   TType extends string=SubscriptionTypeValue,
   TId extends string=SubscriptionId,
-  TAttributes extends SubscriptionAttributes=SubscriptionAttributes
+  TAttributes extends SubscriptionAttributes=SubscriptionAttributes,
+  TCapability extends MajikSKUCapability=MajikSKUCapability
 > extends MajikSKU<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
   /** Runtime discriminator for the serialized and in-memory subscription plan. */
   override readonly __type="MajikSubscription" as const;
 
-  /** Construct a validated plan from caller-supplied identity, metadata and settings. */
-  constructor(init:MajikSubscriptionInit<TType,TId,TAttributes>) {
-    const snapshot=cloneSubscriptionData(init,"subscription init") as MajikSubscriptionInit<TType,TId,TAttributes>;
+  /** Runtime-only capabilities; excluded from catalogue JSON and metadata. */
+  declare readonly capabilities: MajikSKUCapabilityRegistry<TCapability>;
+
+  /** Construct a validated plan from caller-supplied identity, metadata, settings and optional capabilities. */
+  constructor(init:MajikSubscriptionInit<TType,TId,TAttributes,TCapability>) {
+    const initSnapshot = readSubscriptionOwnDataProperties(
+      init,
+      "subscription init",
+      ["id", "name", "metadata", "settings", "slug", "timestamp", "last_update", "capabilities"],
+      ["id", "name", "metadata", "settings"]
+    );
+    const capabilityValues = initSnapshot.capabilities;
+    delete initSnapshot.capabilities;
+    const capabilities = capabilityValues === undefined
+      ? []
+      : readBoundedSubscriptionArrayEntries(
+          capabilityValues,
+          MAJIK_SUBSCRIPTION_LIMITS.capabilities,
+          "init.capabilities"
+        );
+    const snapshot = cloneSubscriptionData(initSnapshot, "subscription init") as unknown as MajikSubscriptionInit<TType,TId,TAttributes,TCapability>;
     super(makeBaseInit(snapshot));
-    this.metadata=normalizeMetadata(cloneSubscriptionData(ownData(snapshot,"metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
-    this.settings=cloneSubscriptionData(ownData(snapshot,"settings"),"init.settings") as SubscriptionSettings;
+    this.metadata=normalizeMetadata(cloneSubscriptionData(requireSubscriptionOwnDataProperty(snapshot,"metadata","init.metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
+    this.settings=cloneSubscriptionData(requireSubscriptionOwnDataProperty(snapshot,"settings","init.settings"),"init.settings") as SubscriptionSettings;
+
+    const registry = new MajikSKUCapabilityRegistry<TCapability>();
+    Object.defineProperty(this, "capabilities", {
+      value: registry,
+      enumerable: true,
+      configurable: false,
+      writable: false
+    });
+    for (const capability of capabilities) registry.register(capability as TCapability);
     this.assertValid();
   }
 

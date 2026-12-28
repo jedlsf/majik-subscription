@@ -22,7 +22,7 @@ Application
   +-- MajikMoney
 ```
 
-MajikSubscription extends MajikSKU directly, not MajikService. Subscription commercial terms and service-delivery policies are distinct.
+MajikSubscription extends MajikSKU directly, not MajikService. Subscription commercial terms and service-delivery policies are distinct. The module layout follows the MajikProduct and MajikService pattern: domain concerns have focused folders, capabilities and protocol are first-class modules, and shared developer utilities have one curated barrel.
 
 ## Domain identity
 
@@ -46,8 +46,10 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, assumption-based LTV and optional CAC efficiency |
 | core/validation | Subscription-specific validation composed with MajikSKU |
 | core/serialization | Public facade for Money-aware serialization helpers |
-| core/utils | Bounded clone, serialization and rehydration utilities |
-| src facade files | Supported package subpaths |
+| core/protocol | Strict V1 envelope validation and protocol-shape inspection |
+| core/capabilities | Runtime-only registry composition using the shared MajikSKU capability contract |
+| core/utils | Shared safe-data traversal, input readers, validation primitives, payload construction/parsing, inspection and caller-supplied migration helpers |
+| src facade files | Supported package subpaths; `@thezelijah/majik-subscription/utils` resolves to `core/utils/index.ts` |
 
 ## MajikSKU and MajikMoney
 
@@ -72,6 +74,24 @@ The quote is detached line data with gross and net recurring/one-time subtotals,
 ## Runtime extensions
 
 The plan stores a stable extension key and JSON configuration, not executable code. The application supplies a callback registry when quoting. This preserves JSON portability and ensures untrusted serialized data cannot become executable code.
+
+MajikSubscription also composes the MajikSKU capability contract through a runtime-only `MajikSKUCapabilityRegistry`. Capabilities are supplied during construction, validated and registered by stable key, and available through the instance registry. Capability instances and their executable behavior are deliberately excluded from metadata and the V1 JSON envelope; consumers restore them explicitly when constructing a runtime plan.
+
+## Shared core utilities and payload lifecycle
+
+`core/utils/subscription-data.ts` owns one bounded, descriptor-based data traversal with clone, Money projection and Money rehydration modes. Shared own-property readers, bounded-array readers and validation primitives are reused by pricing, costing, entitlements, planning, factories and the domain constructor. This avoids maintaining slightly different security and validation implementations in each module.
+
+`core/utils/index.ts` is the curated `@thezelijah/majik-subscription/utils` public entry point. It exposes safe cloning/merging, common assertions, factory construction, pure domain calculators and payload lifecycle helpers:
+
+- `buildSubscriptionPayload` creates a normalized V1 plan payload from factory input.
+- `parseSubscriptionPayload` validates a V1 payload into a MajikSubscription instance.
+- `serializeSubscriptionPayload` emits canonical JSON text.
+- `inspectSubscriptionPayload` returns a non-throwing validity and summary result.
+- `migrateSubscriptionPayload` applies a caller-supplied, bounded, ordered migration chain.
+- `upgradeSubscriptionPayload` returns a canonical current-version envelope.
+- `isSubscriptionPayload` performs a boolean validity check.
+
+Only V1 is bundled. Earlier-format transformations must be explicitly supplied by the application; this SDK does not guess undocumented legacy formats. Utilities are deterministic and do not perform network, persistence, payment, metering or authorization operations.
 
 ## Entitlements
 

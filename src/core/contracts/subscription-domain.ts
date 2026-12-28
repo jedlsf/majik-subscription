@@ -1,3 +1,4 @@
+import type { MajikSKUCapability } from "@thezelijah/majik-sku/capabilities";
 import type {
   MajikSKUBaseMetadata,
   MajikSKUInit,
@@ -49,11 +50,15 @@ export interface MajikSubscriptionInit<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
   TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
+  TCapability extends MajikSKUCapability = MajikSKUCapability,
 > extends MajikSKUInit<
   SubscriptionMetadata<TType, TAttributes>,
   SubscriptionSettings,
   TId
-> {}
+> {
+  /** Runtime-only extension capabilities; never included in subscription JSON. */
+  readonly capabilities?: readonly TCapability[];
+}
 /** Partial update contract preserving the shared MajikSKU update convention. */
 export interface MajikSubscriptionUpdate<
   TType extends string = SubscriptionType,
@@ -67,6 +72,7 @@ export interface CreateMajikSubscriptionInput<
   TType extends string = SubscriptionType,
   TId extends string = SubscriptionId,
   TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
+  TCapability extends MajikSKUCapability = MajikSKUCapability,
 > {
   readonly id: TId;
   readonly name: string;
@@ -89,4 +95,6 @@ export interface CreateMajikSubscriptionInput<
   readonly slug?: string;
   readonly timestamp?: string;
   readonly last_update?: string;
+  /** Runtime-only extension capabilities; excluded from the persisted plan definition. */
+  readonly capabilities?: readonly TCapability[];
 }

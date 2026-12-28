@@ -38,6 +38,7 @@ export const MAJIK_SUBSCRIPTION_LIMITS = Object.freeze({
   entitlements: 500,
   forecasts: 1200,
   costs: 250,
+  capabilities: 100,
   idLength: 128,
   maxQuantity: 1_000_000_000,
   maxJSONLength: 5_000_000,

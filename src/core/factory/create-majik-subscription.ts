@@ -1,3 +1,4 @@
+import type { MajikSKUCapability } from "@thezelijah/majik-sku/capabilities";
 import type {
   CreateMajikSubscriptionInput,
   MajikSubscriptionInit,
@@ -12,7 +13,10 @@ import {
   SubscriptionVisibility,
 } from "../constants/subscription.js";
 import { assertSubscriptionId } from "../types/subscription-id.js";
-import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  cloneSubscriptionData,
+  readSubscriptionOwnDataProperties
+} from "../utils/subscription-data.js";
 import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js";
 import { normalizeSubscriptionEntitlements } from "../entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
@@ -24,10 +28,25 @@ export function createMajikSubscription<
     (typeof SubscriptionType)[keyof typeof SubscriptionType],
   const TId extends string = string,
   TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
+  TCapability extends MajikSKUCapability = MajikSKUCapability,
 >(
-  value: CreateMajikSubscriptionInput<TType, TId, TAttributes>,
-): MajikSubscription<TType, TId, TAttributes> {
-  const input = cloneSubscriptionData(value, "subscription factory input");
+  value: CreateMajikSubscriptionInput<TType, TId, TAttributes, TCapability>,
+): MajikSubscription<TType, TId, TAttributes, TCapability> {
+  const snapshot = readSubscriptionOwnDataProperties(
+    value,
+    "subscription factory input",
+    [
+      "id", "name", "category", "type", "description", "sku", "photos",
+      "attributes", "billing", "pricing", "entitlements", "costing", "planning",
+      "status", "visibility", "system", "slug", "timestamp", "last_update",
+      "capabilities"
+    ],
+    ["id", "name", "category"]
+  );
+  const capabilities = snapshot.capabilities;
+  delete snapshot.capabilities;
+  const input = cloneSubscriptionData(snapshot, "subscription factory input") as unknown as
+    CreateMajikSubscriptionInput<TType, TId, TAttributes, TCapability>;
   const id = input.id;
   assertSubscriptionId(id);
   if (
@@ -87,7 +106,7 @@ export function createMajikSubscription<
     visibility: input.visibility ?? SubscriptionVisibility.PRIVATE,
     ...(input.system === undefined ? {} : { system: input.system }),
   };
-  const init: MajikSubscriptionInit<TType, TId, TAttributes> = {
+  const init: MajikSubscriptionInit<TType, TId, TAttributes, TCapability> = {
     id,
     name: input.name,
     metadata,
@@ -97,8 +116,11 @@ export function createMajikSubscription<
     ...(input.last_update === undefined
       ? {}
       : { last_update: input.last_update }),
+    ...(capabilities === undefined
+      ? {}
+      : { capabilities: capabilities as readonly TCapability[] }),
   };
-  return new MajikSubscription<TType, TId, TAttributes>(init);
+  return new MajikSubscription<TType, TId, TAttributes, TCapability>(init);
 }
 /** Alias for applications using the concise subscription factory name. */
 export const createSubscription = createMajikSubscription;
