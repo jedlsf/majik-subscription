@@ -1,6 +1,6 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import { MajikSKU, MajikSKUValidationResult } from "@thezelijah/majik-sku/majik-sku";
-import type { MajikSKUInit, MajikSKUBaseJSON } from "@thezelijah/majik-sku/majik-sku";
+import type { MajikSKUInit, MajikSKUBaseJSON, MajikSKUDeepReadonly } from "@thezelijah/majik-sku/majik-sku";
 import type { MajikSubscriptionInit, MajikSubscriptionUpdate, SubscriptionMetadata, SubscriptionSettings, SubscriptionBillingTerms } from "./contracts/subscription-domain.js";
 import type { SubscriptionAttributes } from "./types/subscription-attributes.js";
 import type { SubscriptionId } from "./types/subscription-id.js";
@@ -173,7 +173,7 @@ export class MajikSubscription<
   /** Serialize a validated plan using the versioned subscription JSON envelope. */
   override toJSON():MajikSubscriptionJSON<TType,TId,TAttributes> {
     this.assertValid();const base=this.toBaseJSON();
-    const metadata=cloneSubscriptionData(this.metadata,"subscription JSON metadata");
+    const metadata=cloneSubscriptionData(this.metadata,"subscription JSON metadata") as unknown as MajikSKUDeepReadonly<SubscriptionMetadata<TType,TAttributes>>;
     const settings=cloneSubscriptionData(this.settings,"subscription JSON settings");
     return Object.freeze({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,__type:this.__type,metadata,settings});
   }
@@ -185,6 +185,6 @@ export class MajikSubscription<
     if(!raw||typeof raw!=="object")throw new TypeError("Subscription JSON must be an object.");
     const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId,TAttributes>;
     if(value.schemaVersion!==MAJIK_SUBSCRIPTION_SCHEMA_VERSION||value.baseSchemaVersion!==1||value.__type!=="MajikSubscription"||value.__object!=="json")throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
-    const id=value.id;assertSubscriptionId(id);return new MajikSubscription<TType,TId,TAttributes>({id,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType,TAttributes>,settings:value.settings});
+    const id=value.id;assertSubscriptionId(id);return new MajikSubscription<TType,TId,TAttributes>({id,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as unknown as SubscriptionMetadata<TType,TAttributes>,settings:value.settings});
   }
 }
