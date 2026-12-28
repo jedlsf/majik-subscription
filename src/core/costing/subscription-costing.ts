@@ -236,14 +236,15 @@ function component(
       item.quantity === undefined
         ? 1
         : quantity(item.quantity, path + ".quantity");
+    const tierValues = item.tiers;
     if (
-      !Array.isArray(item.tiers) ||
-      item.tiers.length === 0 ||
-      item.tiers.length > MAJIK_SUBSCRIPTION_LIMITS.tiersPerComponent
+      !Array.isArray(tierValues) ||
+      tierValues.length === 0 ||
+      tierValues.length > MAJIK_SUBSCRIPTION_LIMITS.tiersPerComponent
     )
       fail(path + ".tiers", "must be a non-empty bounded array.");
     let previous = 0;
-    const tiers = item.tiers.map((entry, tierIndex) => {
+    const tiers = tierValues.map((entry, tierIndex) => {
       const tierPath = path + ".tiers[" + tierIndex + "]";
       const tier = record(entry, tierPath, ["upToQuantity", "unitCost"]);
       const upper =
@@ -255,7 +256,7 @@ function component(
           tierPath + ".upToQuantity",
           "must be a strictly increasing safe integer.",
         );
-      if (upper === null && tierIndex !== item.tiers.length - 1)
+      if (upper === null && tierIndex !== tierValues.length - 1)
         fail(tierPath, "only the final tier may be unbounded.");
       if (upper !== null) previous = upper;
       return {
