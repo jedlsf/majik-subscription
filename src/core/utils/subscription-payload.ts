@@ -157,7 +157,14 @@ export function parseSubscriptionPayload<
   input: unknown,
   migrations: readonly SubscriptionPayloadMigration[] = []
 ): MajikSubscription<TType, TId, TAttributes> {
-  const migrated = migrations.length > 0 ? migrateSubscriptionPayload(input, migrations) : input;
+  const migrationEntries = readBoundedSubscriptionArrayEntries(
+    migrations,
+    MAJIK_SUBSCRIPTION_DATA_LIMITS.migrations,
+    "subscription migrations"
+  );
+  const migrated = migrationEntries.length > 0
+    ? migrateSubscriptionPayload(input, migrationEntries as readonly SubscriptionPayloadMigration[])
+    : input;
   return MajikSubscription.parseFromJSON<TType, TId, TAttributes>(
     migrated as string | MajikSubscriptionJSON<TType, TId, TAttributes>
   );
