@@ -365,12 +365,29 @@ export class MajikSubscription<
     this.assertValid();if(!this.metadata.pricing)throw new RangeError("This plan does not have configured pricing.");return quoteSubscriptionPricing(this.metadata.pricing,input,extensions);
   }
 
-  /** Derive monthly recurring revenue for one plan configuration. */
+  /**
+   * Calculate net monthly recurring revenue for a plan configuration.
+   *
+   * Recurring discounts and surcharges are applied before the amount is
+   * normalized to a monthly equivalent. One-time charges and taxes are excluded.
+   *
+   * @param input Quantities, add-on selections and explicit tax lines for the quote.
+   * @param extensions Optional runtime callbacks for custom pricing components.
+   * @returns Net recurring revenue normalized to one month, before tax.
+   * @throws {RangeError} If pricing is not configured or a requested component cannot be quoted.
+   * @throws {TypeError} If quote inputs, extension results or plan data are invalid.
+   */
   getMRR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
-    const quote=this.getPriceQuote(input,extensions);return toMonthlyRecurringRevenue(quote.recurringTotal,quote.interval);
+    const quote=this.getPriceQuote(input,extensions);return toMonthlyRecurringRevenue(quote.netRecurringTotal,quote.interval);
   }
 
-  /** Derive annual recurring revenue as twelve times the monthly recurring equivalent. */
+  /**
+   * Calculate annual recurring revenue as twelve times net monthly recurring revenue.
+   *
+   * @param input Quantities, add-on selections and explicit tax lines for the quote.
+   * @param extensions Optional runtime callbacks for custom pricing components.
+   * @returns Net recurring revenue normalized to twelve months, before tax.
+   */
   getARR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
     return this.getMRR(input,extensions).multiply(12);
   }
