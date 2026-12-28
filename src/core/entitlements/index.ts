@@ -1,1 +1,6 @@
-export { normalizeSubscriptionEntitlements } from "./subscription-entitlements.js";
+export {
+  normalizeSubscriptionEntitlements,
+  evaluateSubscriptionFeatureAccess,
+  evaluateSubscriptionSeatAllocation,
+  evaluateSubscriptionUsageAllowance
+} from "./subscription-entitlements.js";

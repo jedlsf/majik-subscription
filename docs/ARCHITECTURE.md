@@ -40,7 +40,7 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/constants | Classification, lifecycle, schema version and bounds |
 | core/types | Branded ID and JSON-compatible custom attributes |
 | core/pricing | Pricing normalization and quote calculation |
-| core/entitlements | Feature, seat and usage allowance validation |
+| core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
 | core/costing | Resource-level cost normalization, quantity drivers, shared-pool allocation and estimates |
 | core/planning | Unambiguous opening/new/churned/average-active subscriber forecasts |
 | core/finance | Net MRR/ARR, profitability, churn/retention, ARPU and monthly scenarios |

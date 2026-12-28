@@ -125,6 +125,9 @@ const storage = professional.evaluateUsageAllowance("storage", {
   carryoverUnits: 10
 });
 if (!storage.withinLimit) throw new Error("Storage hard maximum exceeded.");
+if (storage.overageUnits > 0) {
+  // Apply the consuming application overage-billing or handling policy.
+}
 // Persist storage.carryoverOutUnits for the next period in the application.
 ```
 

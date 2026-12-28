@@ -179,13 +179,14 @@ export function evaluateSubscriptionFeatureAccess(
   const entitlements = normalizeSubscriptionEntitlements(value);
   const feature = entitlements.features.find((item) => item.id === id);
   const enabled = feature?.enabled ?? false;
-  return Object.freeze({
+  const result: SubscriptionFeatureAccessEvaluation = {
     featureId: id,
     configured: feature !== undefined,
     enabled,
     allowed: enabled,
     reason: feature === undefined ? "not-configured" : enabled ? "enabled" : "disabled"
-  });
+  };
+  return Object.freeze(result);
 }
 
 /** Evaluate included seats and any hard maximum without mutating plan data. */
@@ -197,7 +198,7 @@ export function evaluateSubscriptionSeatAllocation(
   const entitlements = normalizeSubscriptionEntitlements(value);
   const policy = entitlements.seats;
   if (policy === undefined) {
-    return Object.freeze({
+    const result: SubscriptionSeatAllocationEvaluation = {
       configured: false,
       requestedSeats: requested,
       includedSeats: 0,
@@ -207,14 +208,15 @@ export function evaluateSubscriptionSeatAllocation(
       excessSeats: requested,
       allowed: false,
       reason: "not-configured"
-    });
+    };
+    return Object.freeze(result);
   }
 
   const additionalSeats = Math.max(0, requested - policy.included);
   const excessSeats = policy.maximum === undefined
     ? 0
     : Math.max(0, requested - policy.maximum);
-  return Object.freeze({
+  const result: SubscriptionSeatAllocationEvaluation = {
     configured: true,
     requestedSeats: requested,
     includedSeats: policy.included,
@@ -228,7 +230,8 @@ export function evaluateSubscriptionSeatAllocation(
     excessSeats,
     allowed: excessSeats === 0,
     reason: excessSeats > 0 ? "maximum-exceeded" : "within-maximum"
-  });
+  };
+  return Object.freeze(result);
 }
 
 /**
@@ -285,7 +288,7 @@ export function evaluateSubscriptionUsageAllowance(
     ? 0
     : Math.min(unusedIncludedUnits, rolloverCap, maximumRemainder);
 
-  return Object.freeze({
+  const result: SubscriptionUsageAllowanceEvaluation = {
     meterId: id,
     unit: policy.unit,
     period: policy.period,
@@ -301,5 +304,6 @@ export function evaluateSubscriptionUsageAllowance(
     maximumExceededUnits,
     withinLimit: maximumExceededUnits === 0,
     carryoverOutUnits
-  });
+  };
+  return Object.freeze(result);
 }
