@@ -58,16 +58,10 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   if (!isSubscriptionPlainRecord(value))
     fail(path, "must be a MajikMoney DTO object.");
   let keys: PropertyKey[];
-  try {
-    keys = Reflect.ownKeys(value);
-  } catch {
-    fail(path, "contains unreadable properties.");
-  }
-  if (
-    keys.length !== 3 ||
-    !["__type", "amount", "currency"].every((key) => keys.includes(key))
-  ) {
-    fail(path, "must contain exactly __type, amount and currency.");
+  try { keys = Reflect.ownKeys(value); }
+  catch { fail(path, "contains unreadable properties."); }
+  if (keys.length !== 3 || !["__type", "amount", "currency"].every((key) => keys.includes(key))) {
+    fail(path, "Money value is malformed: expected exactly __type, amount and currency.");
   }
   const type = ownDescriptor(value, "__type", path + ".__type").value;
   const amount = ownDescriptor(value, "amount", path + ".amount").value;
