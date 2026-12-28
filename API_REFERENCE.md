@@ -90,3 +90,12 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - SubscriptionVisibility: PRIVATE, PUBLIC, UNLISTED.
 - MAJIK_SUBSCRIPTION_SCHEMA_VERSION: subscription wire-format version.
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
+
+
+## Next economics API expansion — design target
+
+The current 2.0 implementation has basic fixed/per-subscriber/per-unit costing and monthly projections. The next design refinement is specified in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md); these capabilities are **not yet implemented**.
+
+The target API retains `getMRR`, `getARR`, `getCostEstimate` and `getMonthlyProjection`, and adds resource-level cost breakdowns, direct/shared cost attribution, cost-of-service versus operating-expense totals, gross/contribution/operating profitability, cost per subscriber, break-even subscribers, logo/revenue churn, GRR, NRR, ARPU and an assumption-based LTV estimate. A consolidated `getSubscriptionMetrics(input)` should expose the values and assumptions in one result.
+
+Before implementation, quote results must separate net recurring and net one-time amounts after scoped discounts/surcharges; MRR/ARR and margins must use net recurring revenue before tax. Forecasts must distinguish opening, new, churned, average-active and derived ending subscribers. The design document defines formulas, null/zero-denominator behavior and acceptance tests.

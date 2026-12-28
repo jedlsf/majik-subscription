@@ -191,6 +191,7 @@ Do not import internal src/core or dist/core implementation paths.
 - [Installation Guide](INSTALLATION_GUIDE.md)
 - [API Reference](API_REFERENCE.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Subscription Economics Design](docs/SUBSCRIPTION_ECONOMICS.md) — resource-level costing, margins, churn and retention metric design
 - [Protocol V1](docs/PROTOCOL.md)
 - [Migration from 1.x](MIGRATION_GUIDE.md)
 - [Masterplan](MASTERPLAN.md)
