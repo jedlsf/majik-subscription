@@ -28,23 +28,27 @@ export function cloneSubscriptionData<T>(value:T,field="subscription data"):T {
 }
 /** Convert nested MajikMoney instances to canonical Money JSON DTOs. */
 export function serializeSubscriptionData<T>(value:T):T {
-  const seen=new WeakSet<object>();
-  const visit=(input:unknown,path:string):unknown=>{
+  const safe=cloneSubscriptionData(value,"subscription serialization");
+  const seen=new WeakSet<object>();let nodes=0;
+  const visit=(input:unknown,path:string,depth=0):unknown=>{
+    if(++nodes>50000||depth>32)throw new RangeError(path+" exceeds the serialization graph limit.");
     if(input instanceof MajikMoney)return input.toJSON();
-    if(Array.isArray(input)){if(seen.has(input))throw new TypeError(path+" must not contain circular references.");seen.add(input);try{return input.map((v,i)=>visit(v,path+"["+i+"]"));}finally{seen.delete(input);}}
-    if(input!==null&&typeof input==="object"){if(seen.has(input))throw new TypeError(path+" must not contain circular references.");seen.add(input);try{const result:Record<string,unknown>={};for(const key of Reflect.ownKeys(input)){if(typeof key!=="string")throw new TypeError(path+" cannot contain symbol properties.");const d=Object.getOwnPropertyDescriptor(input,key);if(!d||!d.enumerable||!("value"in d))throw new TypeError(path+"."+key+" must be an enumerable data property.");result[key]=visit(d.value,path+"."+key);}return result;}finally{seen.delete(input);}}
+    if(Array.isArray(input)){if(seen.has(input))throw new TypeError(path+" must not contain circular references.");seen.add(input);try{return input.map((v,i)=>visit(v,path+"["+i+"]",depth+1));}finally{seen.delete(input);}}
+    if(input!==null&&typeof input==="object"){if(seen.has(input))throw new TypeError(path+" must not contain circular references.");seen.add(input);try{const result:Record<string,unknown>={};for(const key of Reflect.ownKeys(input)){if(typeof key!=="string")throw new TypeError(path+" cannot contain symbol properties.");const d=Object.getOwnPropertyDescriptor(input,key);if(!d||!d.enumerable||!("value"in d))throw new TypeError(path+"."+key+" must be an enumerable data property.");Object.defineProperty(result,key,{value:visit(d.value,path+"."+key,depth+1),enumerable:true,configurable:true,writable:true});}return result;}finally{seen.delete(input);}}
     return input;
   };
-  return visit(value,"subscription data") as T;
+  return visit(safe,"subscription data") as T;
 }
 /** Rehydrate the exact MajikMoney JSON marker into a MajikMoney instance. */
 export function deserializeSubscriptionData<T>(value:T):T {
-  const visit=(input:unknown):unknown=>{
-    if(Array.isArray(input))return input.map(visit);
-    if(input!==null&&typeof input==="object"){const item=input as Record<string,unknown>;if(item.__type==="MajikMoney"){if(typeof item.amount!=="string"||typeof item.currency!=="string")throw new TypeError("Serialized MajikMoney value is malformed.");return MajikMoney.parseFromJSON({__type:"MajikMoney",amount:item.amount,currency:item.currency});}const result:Record<string,unknown>={};for(const [key,child] of Object.entries(item))result[key]=visit(child);return result;}
+  const safe=cloneSubscriptionData(value,"subscription deserialization");let nodes=0;
+  const visit=(input:unknown,path="subscription data",depth=0):unknown=>{
+    if(++nodes>50000||depth>32)throw new RangeError(path+" exceeds the deserialization graph limit.");
+    if(Array.isArray(input))return input.map((v,i)=>visit(v,path+"["+i+"]",depth+1));
+    if(input!==null&&typeof input==="object"){const item=input as Record<string,unknown>;if(item.__type==="MajikMoney"){if(typeof item.amount!=="string"||typeof item.currency!=="string"||Reflect.ownKeys(item).length!==3)throw new TypeError("Serialized MajikMoney value is malformed.");return MajikMoney.parseFromJSON({__type:"MajikMoney",amount:item.amount,currency:item.currency});}const result:Record<string,unknown>={};for(const key of Reflect.ownKeys(item)){if(typeof key!=="string")throw new TypeError(path+" cannot contain symbol properties.");const d=Object.getOwnPropertyDescriptor(item,key);if(!d||!d.enumerable||!("value"in d))throw new TypeError(path+"."+key+" must be an enumerable data property.");Object.defineProperty(result,key,{value:visit(d.value,path+"."+key,depth+1),enumerable:true,configurable:true,writable:true});}return result;}
     return input;
   };
-  return visit(value) as T;
+  return visit(safe) as T;
 }
 /** Merge a plain patch over an existing value through the bounded clone boundary. */
 export function mergeSubscriptionData<T extends object>(current:T,patch:unknown,field:string):T {

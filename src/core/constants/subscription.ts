@@ -10,4 +10,4 @@ export type SubscriptionVisibility = (typeof SubscriptionVisibility)[keyof typeo
 /** MajikSubscription wire-format version, independent of the npm package version. */
 export const MAJIK_SUBSCRIPTION_SCHEMA_VERSION = 1 as const;
 /** Bounded collection and field limits applied by the subscription domain. */
-export const MAJIK_SUBSCRIPTION_LIMITS = Object.freeze({ components:250, addOns:100, tiersPerComponent:250, adjustments:100, entitlements:500, forecasts:1200, costs:250, idLength:128, maxQuantity:1_000_000_000 } as const);
+export const MAJIK_SUBSCRIPTION_LIMITS = Object.freeze({ components:250, addOns:100, tiersPerComponent:250, adjustments:100, taxes:100, entitlements:500, forecasts:1200, costs:250, idLength:128, maxQuantity:1_000_000_000, maxJSONLength:5_000_000 } as const);

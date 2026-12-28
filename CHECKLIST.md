@@ -9,6 +9,10 @@
 - [x] MajikMoney and MajikSKU dependencies aligned with Majik SDK conventions.
 - [x] Draft/private factory defaults and lifecycle values.
 - [x] Actual folder structure documented in MASTERPLAN.md.
+- [x] Factory preserves caller-supplied subscription ID and custom-attribute generics.
+- [x] Constructor normalizes one bounded input snapshot rather than re-reading the caller object.
+- [x] Serialization, deserialization and JSON string parsing enforce graph and input-size bounds.
+- [x] JSON serialization preserves literal __proto__ data keys without prototype mutation.
 
 ## Billing and pricing
 
@@ -21,6 +25,15 @@
 - [x] Fixed and percentage discounts/surcharges.
 - [x] Explicit caller-supplied tax amounts.
 - [x] Serializable extension descriptors with quote-time callbacks.
+- [x] Quote input graphs are cloned without invoking accessors.
+- [x] Quantity keys must reference configured components and remain within bounds.
+- [x] Add-on selections validate known IDs, unique selections, integer quantities and maximums.
+- [x] Required add-ons can be selected at quote time without requiring default quantities.
+- [x] Base and nested add-on components share one aggregate component limit.
+- [x] Explicit tax lines validate IDs, uniqueness, quantity limits and currency.
+- [x] Extension registries accept Maps or own-data-property records; callback configuration is immutable.
+- [x] Fixed add-on line quantities reflect the selected add-on quantity.
+- [x] Empty costing currency follows a later pricing currency assignment; configured cross-currency costs are rejected.
 
 ## Entitlements, costing and planning
 
@@ -57,7 +70,9 @@
 
 ## Tests and docs
 
-- [x] Pricing tests for flat, volume, graduated, add-on, extension and currency behavior.
+- [x] Pricing tests for fixed, unit, usage rounding, volume, graduated tiers, add-ons, adjustments, taxes, extensions and currency behavior.
+- [x] Pricing tests for hostile quote inputs, unknown quantity keys, duplicate IDs, bounds and discount overflow.
+- [x] Domain tests for factory defaults, currency transitions, rollback, JSON round-trip and prototype-safe attributes.
 - [x] Entitlement tests.
 - [x] Financial projection and Money serialization tests.
 - [x] Domain inheritance, defaults and accessor-safety tests.
@@ -67,9 +82,9 @@
 - [x] Architecture and protocol docs.
 - [x] Architecture decisions and implementation scope consolidated into MASTERPLAN.md and docs/ARCHITECTURE.md.
 - [x] Pull request template.
-- [ ] Run typecheck in a network-enabled checkout.
-- [ ] Run all Vitest tests in a network-enabled checkout.
-- [ ] Run production build in a network-enabled checkout.
+- [ ] Run typecheck in a network-enabled checkout (not executed in this authoring environment).
+- [ ] Run all Vitest tests in a network-enabled checkout (test cases authored; execution pending).
+- [ ] Run production build in a network-enabled checkout (not executed in this authoring environment).
 - [ ] Verify external consumer imports and declarations.
 - [ ] Complete independent code review.
 

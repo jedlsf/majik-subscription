@@ -149,6 +149,10 @@ majik-subscription/
 
 **Finance.** MRR and ARR use net recurring revenue after scoped recurring discounts/surcharges and before tax. Monthly projections expose resource-level costs, cost of service, operating expenses, gross/contribution/operating margins, and explicit one-time amounts. Aggregate metrics include logo/revenue churn, GRR, NRR, ARPU and assumption-based LTV. Outputs are estimates, not ledger entries.
 
+## Phase 0 and Phase 1 completion boundary
+
+Phase 0 establishes the MajikSKU-derived catalogue domain, caller-owned identity, ESM package boundaries, safe data handling, validation, serialization and public factory generics. Phase 1 establishes validated billing intervals and modular quotes for fixed, unit, usage, volume, graduated, add-on, adjustment, tax and runtime extension pricing. The implementation is complete; typecheck, test, build and external-consumer verification remain separately tracked in CHECKLIST.md and are not claimed as passed.
+
 ## Subscription economics design
 
 See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed costing dimensions, resource drivers, shared-cost allocation, revenue adjustment semantics, subscription metrics, formulas and acceptance criteria. This design is a prerequisite to the next implementation phase; it does not claim that the expanded APIs are implemented.

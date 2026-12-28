@@ -1,20 +1,28 @@
 # MajikSubscription Roadmap
 
-## Phase 0 — Domain boundary and package foundation
+## Phase 0 — Domain boundary and package foundation — implementation complete; verification pending
 
-- Establish direct MajikSKU inheritance and caller-owned plan identity.
-- Separate reusable plan catalogue data from customer agreements.
-- Standardize ESM exports, strict TypeScript, Vitest and package metadata.
-- Publish architecture, masterplan, checklist, roadmap and PR conventions.
+- [x] Establish direct MajikSKU inheritance and caller-owned plan identity.
+- [x] Separate reusable plan catalogue data from customer agreements.
+- [x] Standardize ESM exports, strict TypeScript, Vitest and package metadata.
+- [x] Publish architecture, masterplan, checklist and PR conventions.
+- [x] Enforce bounded, accessor-safe cloning, serialization, parsing and transactional updates.
+- [x] Preserve caller-supplied ID and custom-attribute generics through the public factory.
 
-## Phase 1 — Modular commercial pricing
+Implementation status is complete for this phase. Typecheck, test, build and external-consumer verification are tracked separately in CHECKLIST.md and must not be considered passed until executed.
 
-- Define billing interval and terms.
-- Implement fixed, unit, usage, volume and graduated components.
-- Add add-on selection and quantity limits.
-- Add fixed/percentage adjustments and explicit tax lines.
-- Support serializable extension descriptors with runtime quote callbacks.
-- Expand tests for edge cases and arithmetic.
+## Phase 1 — Modular commercial pricing — implementation complete; verification pending
+
+- [x] Define validated day/week/month/year billing intervals and terms.
+- [x] Implement fixed, unit, metered usage, volume and graduated components.
+- [x] Add optional/required add-on selection, defaults and quantity limits.
+- [x] Add fixed/percentage discounts and surcharges plus explicit tax lines.
+- [x] Support serializable extension descriptors with runtime-only quote callbacks.
+- [x] Validate quote input graphs, component quantity keys, add-on selections, tax IDs and currency.
+- [x] Bound aggregate base and add-on component counts.
+- [x] Cover pricing arithmetic, usage rounding, tier boundaries, add-ons, adjustments, taxes, extensions and rejection cases.
+
+Implementation status is complete for this phase. Typecheck, test, build and external-consumer verification are tracked separately in CHECKLIST.md and must not be considered passed until executed.
 
 ## Phase 2 — Entitlements and usage policies
 

@@ -41,9 +41,9 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/types | Branded ID and JSON-compatible custom attributes |
 | core/pricing | Pricing normalization and quote calculation |
 | core/entitlements | Feature, seat and usage allowance validation |
-| core/costing | Resource-level cost normalization, quantity drivers, shared-pool allocation and estimates |
-| core/planning | Unambiguous opening/new/churned/average-active subscriber forecasts |
-| core/finance | Net MRR/ARR, profitability, churn/retention, ARPU and monthly scenarios |
+| core/costing | Cost normalization and estimates |
+| core/planning | Monthly subscriber forecast normalization |
+| core/finance | Derived monthly financial scenarios |
 | core/validation | Subscription-specific validation composed with MajikSKU |
 | core/serialization | Public facade for Money-aware serialization helpers |
 | core/utils | Bounded clone, serialization and rehydration utilities |
@@ -79,11 +79,7 @@ Feature, seat and usage entitlements describe the commercial access a plan inclu
 
 ## Costing and finance
 
-Costing is designed to be resource-level and auditable: each component records category, financial treatment, direct/shared attribution, charge timing, rate, unit, quantity driver and interval. Cost drivers include fixed, per-subscriber, measured-unit and tiered rates. Shared infrastructure can be allocated by an explicit fixed share, subscriber share, usage share or revenue share. Monthly estimates must receive measured quantity inputs; a missing measurement must never silently appear as zero cost.
-
-Cost-of-service (direct plus allocated delivery cost) is kept separate from operating expenses. Gross margin, contribution margin and operating margin use explicitly defined denominators. MRR/ARR use net recurring revenue after recurring adjustments and before tax; one-time revenue and taxes are separate.
-
-Planning uses starting, new, churned and average-active subscriber counts. Aggregate caller-supplied revenue movements enable logo churn, revenue churn, GRR and NRR. ARPU and an assumption-based LTV estimate may be derived. All metrics remain scenario calculations from supplied values, not actual receipts, a customer ledger, cohort analytics or tax determinations. See [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
+Costing supports fixed, per-subscriber and per-unit inputs. Monthly planning is supplied by the caller. It does not forecast demand. MRR/ARR and financial projection values are derived from plans and assumptions; they are not actual receipts, ledger entries or tax determinations.
 
 ## Mutation
 
