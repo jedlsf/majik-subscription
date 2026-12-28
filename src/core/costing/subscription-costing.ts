@@ -397,6 +397,13 @@ function estimateInputSnapshot(
             "cost estimate input.sharedPools",
             "cannot contain symbol keys.",
           );
+        if (poolId.length === 0 || poolId.length > MAJIK_SUBSCRIPTION_LIMITS.idLength) {
+          fail(
+            "cost estimate input.sharedPools",
+            "pool IDs must be non-empty and within " +
+              MAJIK_SUBSCRIPTION_LIMITS.idLength + " characters.",
+          );
+        }
         const poolDescriptor = Object.getOwnPropertyDescriptor(pools, poolId);
         if (
           !poolDescriptor ||
