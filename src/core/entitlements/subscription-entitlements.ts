@@ -8,55 +8,30 @@ import type {
   SubscriptionUsageEvaluationInput
 } from "../contracts/subscription-entitlements.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  failValidation, assertRecord, assertAllowedKeys, assertTrimmedString, assertBoundedQuantity,
+} from "../utils/validation.js";
 
 type RecordValue = Record<string, unknown>;
 
-function fail(path: string, message: string): never {
-  throw new TypeError(path + " " + message);
-}
-
-function record(value: unknown, path: string): RecordValue {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return fail(path, "must be an object.");
-  }
-  return value as RecordValue;
-}
-
-function assertKeys(value: RecordValue, allowed: readonly string[], path: string): void {
-  const allowedSet = new Set(allowed);
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || !allowedSet.has(key)) {
-      fail(path + "." + String(key), "is not a supported property.");
-    }
-  }
-}
-
-function boundedString(value: unknown, path: string, maximumLength: number): string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.trim() !== value ||
-    value.length > maximumLength
-  ) {
-    fail(path, "must be a non-empty trimmed string within " + maximumLength + " characters.");
-  }
-  return value;
-}
-
-function boundedQuantity(value: unknown, path: string, integer = false): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity ||
-    (integer && !Number.isSafeInteger(value))
-  ) {
-    fail(path, integer
+const fail = failValidation;
+const record = (value: unknown, path: string): RecordValue => assertRecord(value, path);
+const assertKeys = (value: RecordValue, allowed: readonly string[], path: string): void =>
+  assertAllowedKeys(value, path, allowed);
+const boundedString = (value: unknown, path: string, maximumLength: number): string =>
+  assertTrimmedString(
+    value, path, maximumLength,
+    "must be a non-empty trimmed string within " + maximumLength + " characters.",
+  );
+const boundedQuantity = (value: unknown, path: string, integer = false): number =>
+  assertBoundedQuantity(value, path, {
+    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
+    minimum: 0,
+    requireSafeInteger: integer,
+    message: integer
       ? "must be a non-negative safe integer within the configured quantity limit."
-      : "must be a finite non-negative quantity within the configured quantity limit.");
-  }
-  return value;
-}
+      : "must be a finite non-negative quantity within the configured quantity limit.",
+  });
 
 /** Validate and return a detached feature, seat and usage entitlement definition. */
 export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionEntitlements {

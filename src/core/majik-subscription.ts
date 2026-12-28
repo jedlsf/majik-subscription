@@ -11,15 +11,16 @@ import type { SubscriptionEntitlements, SubscriptionFeatureAccessEvaluation, Sub
 import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
 import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, SubscriptionBreakEvenInput, SubscriptionMetrics, SubscriptionMetricsInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics } from "./contracts/subscription-finance.js";
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
-import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
+import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
-import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
+import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData } from "./utils/subscription-data.js";
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
 import { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "./entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionCostPerSubscriber } from "./costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning, calculateSubscriptionSubscriberMovement } from "./planning/subscription-planning.js";
 import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection, calculateSubscriptionBreakEvenSubscribers, calculateSubscriptionRevenueRetention, calculateSubscriptionMetrics } from "./finance/subscription-finance.js";
 import { validateSubscription } from "./validation/subscription-validation.js";
+import { decodeSubscriptionEnvelope } from "./protocol/subscription-protocol.js";
 
 function ownData(record:object,key:string):unknown {
   let descriptor:PropertyDescriptor|undefined;
@@ -44,99 +45,6 @@ function makeBaseInit<TType extends string,TId extends string,TAttributes extend
     ...(Object.getOwnPropertyDescriptor(snapshot,"last_update")===undefined?{}:{last_update:ownData(snapshot,"last_update") as string})
   };
 }
-const SUBSCRIPTION_JSON_ENVELOPE_KEYS = [
-  "baseSchemaVersion",
-  "__type",
-  "__object",
-  "id",
-  "slug",
-  "name",
-  "category",
-  "type",
-  "status",
-  "timestamp",
-  "last_update",
-  "metadata",
-  "settings",
-  "schemaVersion",
-] as const;
-
-function assertExactRecordKeys(
-  value: unknown,
-  path: string,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): asserts value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(path + " must be an object.");
-  }
-  const allowed = new Set([...required, ...optional]);
-  const keys = Reflect.ownKeys(value);
-  for (const key of keys) {
-    if (typeof key !== "string" || !allowed.has(key)) {
-      throw new TypeError(path + " contains unsupported property " + String(key) + ".");
-    }
-  }
-  for (const key of required) {
-    if (!Object.prototype.hasOwnProperty.call(value, key)) {
-      throw new TypeError(path + "." + key + " is required.");
-    }
-  }
-}
-
-/** Reject unsupported or contradictory fields instead of silently dropping them. */
-function assertSubscriptionV1Envelope(
-  value: unknown,
-): asserts value is Record<string, unknown> {
-  assertExactRecordKeys(
-    value,
-    "subscription JSON",
-    SUBSCRIPTION_JSON_ENVELOPE_KEYS,
-  );
-  if (
-    value.schemaVersion !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION ||
-    value.baseSchemaVersion !== 1 ||
-    value.__type !== "MajikSubscription" ||
-    value.__object !== "json"
-  ) {
-    throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
-  }
-
-  const metadataRequired = [
-    "category",
-    "type",
-    "description",
-    "attributes",
-    "billing",
-    "entitlements",
-    "costing",
-    "planning",
-  ] as const;
-  const metadata = value.metadata;
-  const settings = value.settings;
-  assertExactRecordKeys(
-    metadata,
-    "subscription JSON.metadata",
-    metadataRequired,
-    ["sku", "photos", "pricing"],
-  );
-  assertExactRecordKeys(
-    settings,
-    "subscription JSON.settings",
-    ["status", "visibility"],
-    ["system"],
-  );
-  if (
-    value.category !== metadata.category ||
-    value.type !== metadata.type ||
-    value.status !== settings.status
-  ) {
-    throw new TypeError(
-      "Subscription JSON base projections must match metadata and settings.",
-    );
-  }
-}
-
 function normalizeMetadata<TType extends string,TAttributes extends SubscriptionAttributes>(value:SubscriptionMetadata<TType,TAttributes>):SubscriptionMetadata<TType,TAttributes> {
   const snapshot=cloneSubscriptionData(value,"subscription metadata");
   const pricing=snapshot.pricing===undefined?undefined:normalizeSubscriptionPricing(snapshot.pricing);
@@ -436,22 +344,23 @@ export class MajikSubscription<
     return Object.freeze({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,__type:this.__type,metadata,settings});
   }
 
-  /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
-  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId,TAttributes extends SubscriptionAttributes=SubscriptionAttributes>(input:string|MajikSubscriptionJSON<TType,TId,TAttributes>):MajikSubscription<TType,TId,TAttributes> {
-    if(typeof input==="string"&&input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength)throw new RangeError("Subscription JSON exceeds the maximum supported length.");
-    const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
-    const value=deserializeSubscriptionData(raw);
-    assertSubscriptionV1Envelope(value);
-    const id=value.id as TId;
-    assertSubscriptionId(id);
-    return new MajikSubscription<TType,TId,TAttributes>({
-      id,
-      name:value.name as string,
-      slug:value.slug as string,
-      timestamp:value.timestamp as string,
-      last_update:value.last_update as string,
-      metadata:value.metadata as unknown as SubscriptionMetadata<TType,TAttributes>,
-      settings:value.settings as SubscriptionSettings,
+  /** Parse a strict V1 envelope and restore MajikMoney instances. */
+  static parseFromJSON<
+    TType extends string = SubscriptionTypeValue,
+    TId extends string = SubscriptionId,
+    TAttributes extends SubscriptionAttributes = SubscriptionAttributes,
+  >(
+    input: string | MajikSubscriptionJSON<TType, TId, TAttributes>,
+  ): MajikSubscription<TType, TId, TAttributes> {
+    const value = decodeSubscriptionEnvelope(input);
+    return new MajikSubscription<TType, TId, TAttributes>({
+      id: value.id as TId,
+      name: value.name as string,
+      slug: value.slug as string,
+      timestamp: value.timestamp as string,
+      last_update: value.last_update as string,
+      metadata: value.metadata as unknown as SubscriptionMetadata<TType, TAttributes>,
+      settings: value.settings as SubscriptionSettings,
     });
   }
 }

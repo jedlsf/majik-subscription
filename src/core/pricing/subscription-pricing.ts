@@ -15,54 +15,26 @@ import type {
 } from "../contracts/subscription-pricing.js";
 import type { SubscriptionAttributeValue } from "../types/subscription-attributes.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
-function fail(field: string, message: string): never {
-  throw new TypeError(field + " " + message);
-}
-function object(value: unknown, field: string): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    fail(field, "must be an object.");
-  return value as Record<string, unknown>;
-}
-function string(value: unknown, field: string, max = 200): string {
-  if (
-    typeof value !== "string" ||
-    !value ||
-    value.trim() !== value ||
-    value.length > max
-  )
-    fail(field, "must be a non-empty trimmed string.");
-  return value;
-}
-function quantity(value: unknown, field: string, zero = true): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < (zero ? 0 : 1) ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  )
-    fail(
-      field,
-      "must be a finite " + (zero ? "non-negative" : "positive") + " quantity.",
-    );
-  return value;
-}
-function money(value: unknown, currency: string, field: string): MajikMoney {
-  if (!(value instanceof MajikMoney))
-    fail(field, "must be a MajikMoney value.");
-  if (value.currency.code !== currency)
-    fail(field, "must use pricing currency " + currency + ".");
-  if (value.toMinorBigInt() < 0n) fail(field, "must not be negative.");
-  return value;
-}
-function interval(value: unknown): SubscriptionBillingInterval {
-  const x = object(value, "pricing.interval");
-  if (!["day", "week", "month", "year"].includes(String(x.unit)))
-    fail("pricing.interval.unit", "is unsupported.");
-  const count = quantity(x.count, "pricing.interval.count", false);
-  if (!Number.isSafeInteger(count) || count > 1200)
-    fail("pricing.interval.count", "must be a positive safe integer <= 1200.");
-  return { unit: x.unit as SubscriptionBillingInterval["unit"], count };
-}
+import {
+  assertRecord, assertTrimmedString, assertBoundedQuantity, assertMoneyCurrency,
+  normalizeSubscriptionBillingInterval, failValidation,
+} from "../utils/validation.js";
+const fail = failValidation;
+const object = (value: unknown, field: string): Record<string, unknown> =>
+  assertRecord(value, field, "must be an object.");
+const string = (value: unknown, field: string, max = 200): string =>
+  assertTrimmedString(value, field, max);
+const quantity = (value: unknown, field: string, zero = true): number =>
+  assertBoundedQuantity(value, field, {
+    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
+    minimum: zero ? 0 : 1,
+    message: "must be a finite " + (zero ? "non-negative" : "positive") + " quantity.",
+  });
+const money = (value: unknown, currency: string, field: string): MajikMoney =>
+  assertMoneyCurrency(value, currency, field, "pricing");
+const interval = (value: unknown): SubscriptionBillingInterval =>
+  normalizeSubscriptionBillingInterval(value, "pricing.interval");
+
 function assertJSON(value: unknown, path: string, depth = 0): void {
   if (depth > 16) fail(path, "exceeds extension configuration depth.");
   if (value === null || typeof value === "string" || typeof value === "boolean")

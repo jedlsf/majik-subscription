@@ -16,6 +16,10 @@ import type {
 } from "../contracts/subscription-costing.js";
 import { toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  assertRecord, assertTrimmedString, assertBoundedQuantity, assertMoneyCurrency,
+  normalizeSubscriptionBillingInterval, failValidation,
+} from "../utils/validation.js";
 
 type DataRecord = Record<string, unknown>;
 type MutableTotals = {
@@ -42,68 +46,28 @@ const ALLOCATION_BASES = [
   "revenue-share",
 ] as const;
 
-function fail(path: string, message: string): never {
-  throw new TypeError(path + " " + message);
+const fail = failValidation;
+function record(value: unknown, path: string, allowed?: readonly string[]): DataRecord {
+  return assertRecord(value, path, "must be a plain object.", allowed);
 }
-function record(
-  value: unknown,
-  path: string,
-  allowed?: readonly string[],
-): DataRecord {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    fail(path, "must be a plain object.");
-  const result = value as DataRecord;
-  if (allowed)
-    for (const key of Object.keys(result))
-      if (!allowed.includes(key))
-        fail(path + "." + key, "is not a supported property.");
-  return result;
-}
-function string(value: unknown, path: string, max = 128): string {
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    value.trim() !== value ||
-    value.length > max
-  )
-    fail(path, "must be a non-empty trimmed string.");
-  return value;
-}
-function quantity(value: unknown, path: string, allowZero = true): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < (allowZero ? 0 : Number.MIN_VALUE) ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    fail(
-      path,
-      "must be a finite " +
-        (allowZero ? "non-negative" : "positive") +
-        " quantity within the configured limit.",
-    );
-  }
-  return value;
-}
-function interval(
-  value: unknown,
-  path: string,
-): { unit: "day" | "week" | "month" | "year"; count: number } {
-  const item = record(value, path, ["unit", "count"]);
-  if (!["day", "week", "month", "year"].includes(String(item.unit)))
-    fail(path + ".unit", "must be day, week, month or year.");
-  const count = quantity(item.count, path + ".count", false);
-  if (!Number.isSafeInteger(count) || count > 1200)
-    fail(path + ".count", "must be a positive safe integer <= 1200.");
-  return { unit: item.unit as "day" | "week" | "month" | "year", count };
-}
-function money(value: unknown, currency: string, path: string): MajikMoney {
-  if (!(value instanceof MajikMoney)) fail(path, "must be a MajikMoney value.");
-  if (value.currency.code !== currency)
-    fail(path, "must use costing currency " + currency + ".");
-  if (value.toMinorBigInt() < 0n) fail(path, "must not be negative.");
-  return value;
-}
+const string = (value: unknown, path: string, max = 128): string =>
+  assertTrimmedString(value, path, max);
+const quantity = (value: unknown, path: string, allowZero = true): number =>
+  assertBoundedQuantity(value, path, {
+    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
+    minimum: allowZero ? 0 : Number.MIN_VALUE,
+    message: "must be a finite " + (allowZero ? "non-negative" : "positive") +
+      " quantity within the configured limit.",
+  });
+const interval = (value: unknown, path: string): { unit: "day" | "week" | "month" | "year"; count: number } =>
+  normalizeSubscriptionBillingInterval(value, path, {
+    strictKeys: true,
+    recordMessage: "must be a plain object.",
+    unitMessage: "must be day, week, month or year.",
+  });
+const money = (value: unknown, currency: string, path: string): MajikMoney =>
+  assertMoneyCurrency(value, currency, path, "costing");
+
 function normalizedBase(
   item: DataRecord,
   path: string,
