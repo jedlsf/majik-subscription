@@ -74,7 +74,7 @@ describe("MajikSubscription final security hardening", () => {
     const multibyteInput = "😀".repeat(600_000);
     expect(multibyteInput.length).toBeLessThan(MAJIK_SUBSCRIPTION_DATA_LIMITS.aggregatePayloadBytes);
     expect(() => MajikSubscription.parseFromJSON(multibyteInput as never)).toThrow(
-      /maximum supported UTF-8 length/i,
+      /maximum supported length/i,
     );
   });
 
@@ -193,7 +193,7 @@ describe("MajikSubscription final security hardening", () => {
             unexpectedBillingMode: "override",
           },
         ],
-      }),
+      } as never),
     ).toThrow(/supported property/i);
 
     expect(() =>
@@ -211,7 +211,7 @@ describe("MajikSubscription final security hardening", () => {
             amount,
           },
         ],
-      }),
+      } as never),
     ).toThrow(/supported property/i);
   });
 

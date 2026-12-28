@@ -53,7 +53,7 @@ function parsePayloadInput(input: unknown): unknown {
     utf8ByteLength(input) > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength
   ) {
     throw new RangeError(
-      "Subscription JSON exceeds the maximum supported UTF-8 length.",
+      "Subscription JSON exceeds the maximum supported length (UTF-8 byte limit).",
     );
   }
   try {

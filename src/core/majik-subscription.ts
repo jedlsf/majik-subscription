@@ -490,7 +490,7 @@ export class MajikSubscription<
 
   /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
   static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId,TAttributes extends SubscriptionAttributes=SubscriptionAttributes>(input:string|MajikSubscriptionJSON<TType,TId,TAttributes>):MajikSubscription<TType,TId,TAttributes> {
-    if(typeof input==="string"&&(input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength||utf8ByteLength(input)>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength))throw new RangeError("Subscription JSON exceeds the maximum supported UTF-8 length.");
+    if(typeof input==="string"&&(input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength||utf8ByteLength(input)>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength))throw new RangeError("Subscription JSON exceeds the maximum supported length (UTF-8 byte limit).");
     const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
     const value=deserializeSubscriptionData(raw);
     assertSubscriptionV1Envelope(value);
