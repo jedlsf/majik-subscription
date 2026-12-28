@@ -1,7 +1,9 @@
 /**
- * MajikSubscription composes the capability registry and contracts supplied
- * by MajikSKU. Plan entitlements remain serializable domain data; runtime
- * capabilities are not persisted in subscription metadata.
+ * MajikSubscription composes MajikSKU's runtime capability registry.
+ * Capability instances are runtime-only and are excluded from plan JSON.
  */
 export { MajikSKUCapabilityRegistry } from "@thezelijah/majik-sku/capabilities";
-export type { MajikSKUCapability, MajikSKUCapabilityForKey } from "@thezelijah/majik-sku/capabilities";
+export type {
+  MajikSKUCapability,
+  MajikSKUCapabilityForKey
+} from "@thezelijah/majik-sku/capabilities";

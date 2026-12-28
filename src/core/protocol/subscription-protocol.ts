@@ -1,39 +1,58 @@
-import { MAJIK_SUBSCRIPTION_LIMITS, MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "../constants/subscription.js";
-import { assertSubscriptionId } from "../types/subscription-id.js";
-import { cloneSubscriptionData, deserializeSubscriptionData } from "../utils/subscription-data.js";
-import { assertExactRecordKeys } from "../utils/validation.js";
+import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "../constants/subscription.js";
+import { readSubscriptionOwnDataProperties } from "../utils/subscription-data.js";
 
-export function assertSubscriptionV1Envelope(value: unknown): asserts value is Record<string, unknown> {
-  assertExactRecordKeys(value, "subscription JSON", [
-    "baseSchemaVersion", "__type", "__object", "id", "slug", "name", "category",
-    "type", "status", "timestamp", "last_update", "metadata", "settings", "schemaVersion",
-  ]);
-  const envelope = value as Record<string, unknown>;
-  if (envelope.schemaVersion !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION || envelope.baseSchemaVersion !== 1 ||
-    envelope.__type !== "MajikSubscription" || envelope.__object !== "json") {
+const SUBSCRIPTION_V1_ROOT_KEYS = [
+  "baseSchemaVersion", "__type", "__object", "id", "slug", "name",
+  "category", "type", "status", "timestamp", "last_update", "metadata", "settings", "schemaVersion"
+] as const;
+const SUBSCRIPTION_V1_METADATA_KEYS = [
+  "category", "type", "description", "attributes", "billing",
+  "entitlements", "costing", "planning", "sku", "photos", "pricing"
+] as const;
+const SUBSCRIPTION_V1_SETTINGS_KEYS = ["status", "visibility", "system"] as const;
+
+/** Assert that a payload uses the complete, non-contradictory MajikSubscription V1 envelope. */
+export function assertSubscriptionV1Envelope(
+  value: unknown
+): asserts value is Record<string, unknown> {
+  const root = readSubscriptionOwnDataProperties(
+    value,
+    "subscription JSON",
+    SUBSCRIPTION_V1_ROOT_KEYS,
+    SUBSCRIPTION_V1_ROOT_KEYS
+  );
+  if (root.schemaVersion !== MAJIK_SUBSCRIPTION_SCHEMA_VERSION ||
+    root.baseSchemaVersion !== 1 ||
+    root.__type !== "MajikSubscription" ||
+    root.__object !== "json") {
     throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
   }
-  const metadataValue = envelope.metadata;
-  const settingsValue = envelope.settings;
-  assertExactRecordKeys(metadataValue, "subscription JSON.metadata", [
-    "category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning",
-  ], ["sku", "photos", "pricing"]);
-  assertExactRecordKeys(settingsValue, "subscription JSON.settings", ["status", "visibility"], ["system"]);
-  const metadata = metadataValue as Record<string, unknown>;
-  const settings = settingsValue as Record<string, unknown>;
-  if (envelope.category !== metadata.category || envelope.type !== metadata.type || envelope.status !== settings.status) {
+
+  const metadata = readSubscriptionOwnDataProperties(
+    root.metadata,
+    "subscription JSON.metadata",
+    SUBSCRIPTION_V1_METADATA_KEYS,
+    ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning"]
+  );
+
+  const settings = readSubscriptionOwnDataProperties(
+    root.settings,
+    "subscription JSON.settings",
+    SUBSCRIPTION_V1_SETTINGS_KEYS,
+    ["status", "visibility"]
+  );
+
+  if (root.category !== metadata.category || root.type !== metadata.type || root.status !== settings.status) {
     throw new TypeError("Subscription JSON base projections must match metadata and settings.");
   }
 }
 
-/** Decode, rehydrate and validate a JSON string or typed V1 data projection. */
-export function decodeSubscriptionEnvelope(input: unknown): Record<string, unknown> {
-  if (typeof input === "string" && input.length > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength) {
-    throw new RangeError("Subscription JSON exceeds the maximum supported length.");
+/** Return true when an object has the complete supported V1 envelope shape. */
+export function isSubscriptionV1Envelope(value: unknown): value is Record<string, unknown> {
+  try {
+    assertSubscriptionV1Envelope(value);
+    return true;
+  } catch {
+    return false;
   }
-  const raw = typeof input === "string" ? JSON.parse(input) as unknown : cloneSubscriptionData(input, "subscription JSON");
-  const value = deserializeSubscriptionData(raw);
-  assertSubscriptionV1Envelope(value);
-  assertSubscriptionId(value.id);
-  return value;
 }

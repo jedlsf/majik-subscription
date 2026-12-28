@@ -1,1 +1,4 @@
-export { assertSubscriptionV1Envelope, decodeSubscriptionEnvelope } from "./subscription-protocol.js";
+export {
+  assertSubscriptionV1Envelope,
+  isSubscriptionV1Envelope
+} from "./subscription-protocol.js";

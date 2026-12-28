@@ -9,29 +9,31 @@ import type {
 } from "../contracts/subscription-entitlements.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
-  failValidation, assertRecord, assertAllowedKeys, assertTrimmedString, assertBoundedQuantity,
-} from "../utils/validation.js";
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionKeys,
+  assertSubscriptionString,
+  assertSubscriptionQuantity
+} from "../utils/subscription-validation.js";
 
 type RecordValue = Record<string, unknown>;
 
-const fail = failValidation;
-const record = (value: unknown, path: string): RecordValue => assertRecord(value, path);
-const assertKeys = (value: RecordValue, allowed: readonly string[], path: string): void =>
-  assertAllowedKeys(value, path, allowed);
-const boundedString = (value: unknown, path: string, maximumLength: number): string =>
-  assertTrimmedString(
-    value, path, maximumLength,
-    "must be a non-empty trimmed string within " + maximumLength + " characters.",
-  );
-const boundedQuantity = (value: unknown, path: string, integer = false): number =>
-  assertBoundedQuantity(value, path, {
-    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
-    minimum: 0,
-    requireSafeInteger: integer,
-    message: integer
-      ? "must be a non-negative safe integer within the configured quantity limit."
-      : "must be a finite non-negative quantity within the configured quantity limit.",
-  });
+
+function record(value: unknown, path: string): RecordValue {
+  return assertSubscriptionRecord(value, path);
+}
+
+function assertKeys(value: RecordValue, allowed: readonly string[], path: string): void {
+  assertSubscriptionKeys(value, allowed, path);
+}
+
+function boundedString(value: unknown, path: string, maximumLength: number): string {
+  return assertSubscriptionString(value, path, maximumLength);
+}
+
+function boundedQuantity(value: unknown, path: string, integer = false): number {
+  return assertSubscriptionQuantity(value, path, { allowZero: true, integer });
+}
 
 /** Validate and return a detached feature, seat and usage entitlement definition. */
 export function normalizeSubscriptionEntitlements(value: unknown): SubscriptionEntitlements {

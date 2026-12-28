@@ -8,13 +8,16 @@ import {
 import {
   calculateSubscriptionSubscriberMovement,
   buildSubscriptionPayload,
+  inspectSubscriptionPayload,
   parseSubscriptionPayload,
   serializeSubscriptionPayload,
-  inspectSubscriptionPayload,
-  isSubscriptionPayload,
-  upgradeSubscriptionPayload,
-  migrateSubscriptionPayload,
+  upgradeSubscriptionPayload
 } from "@thezelijah/majik-subscription/utils";
+import type {
+  SubscriptionPayloadInspection,
+  SubscriptionPayloadMigration
+} from "@thezelijah/majik-subscription/utils";
+import type { MajikSKUCapability } from "@thezelijah/majik-subscription";
 import { SubscriptionType } from "@thezelijah/majik-subscription/enums";
 import { MajikSubscription as DomainMajikSubscription } from "@thezelijah/majik-subscription/majik-subscription";
 import type {
@@ -25,7 +28,6 @@ import type {
   SubscriptionRevenueRetentionMetrics,
   SubscriptionSubscriberMovement,
 } from "@thezelijah/majik-subscription/types";
-import type { SubscriptionPayloadInspection } from "@thezelijah/majik-subscription/utils";
 
 const php = MajikMoney.fromMajor(100, "PHP");
 const planning: SubscriptionPlanning = {
@@ -78,26 +80,43 @@ const planMetrics: SubscriptionMetrics =
   plan.getSubscriptionMetrics("2027-01", metricsInput);
 const envelope: MajikSubscriptionJSON<string, string> = plan.toJSON();
 const monthlyRevenue: MajikMoney = plan.getMRR();
-const builtPayload = buildSubscriptionPayload({
+
+type AuditCapability = MajikSKUCapability<{ readonly enabled: boolean }, "audit.export">;
+const auditCapability: AuditCapability = {
+  key: "audit.export",
+  config: { enabled: true }
+};
+const capabilityPlan = createMajikSubscription({
+  id: "external-capability-plan",
+  name: "External Capability",
+  category: "SaaS",
+  capabilities: [auditCapability]
+});
+const capabilityLookup: AuditCapability | undefined =
+  capabilityPlan.capabilities.get("audit.export");
+
+const payload = buildSubscriptionPayload({
   id: "external-payload-plan",
   name: "External Payload",
   category: "SaaS",
+  pricing: {
+    currency: "PHP",
+    interval: { unit: "month", count: 1 },
+    components: [{ id: "base", name: "Base", kind: "fixed", amount: php }]
+  }
 });
-const parsedPayload = parseSubscriptionPayload(builtPayload);
-const encodedPayload: string = serializeSubscriptionPayload(parsedPayload);
-const inspection: SubscriptionPayloadInspection = inspectSubscriptionPayload(encodedPayload);
-const validPayload: boolean = isSubscriptionPayload(builtPayload);
-const upgradedPayload: MajikSubscriptionJSON = upgradeSubscriptionPayload(builtPayload);
-const migratedPayload = migrateSubscriptionPayload(
-  { previousId: "external-migrated-plan", previousName: "Migrated Plan" },
-  (legacy) => {
-    const snapshot = legacy as { previousId: string; previousName: string };
-    return buildSubscriptionPayload({
-      id: snapshot.previousId,
-      name: snapshot.previousName,
-      category: "SaaS",
-    });
-  },
+const payloadText: string = serializeSubscriptionPayload(payload);
+const parsedPayload = parseSubscriptionPayload(payloadText);
+const payloadInspection: SubscriptionPayloadInspection =
+  inspectSubscriptionPayload(payload);
+const payloadMigration: SubscriptionPayloadMigration = {
+  fromVersion: 0,
+  toVersion: 1,
+  migrate: (value) => ({ ...value, schemaVersion: 1 })
+};
+const upgradedPayload = upgradeSubscriptionPayload(
+  { ...payload, schemaVersion: 0 },
+  [payloadMigration]
 );
 
 void [
@@ -109,10 +128,9 @@ void [
   planMetrics,
   envelope,
   monthlyRevenue,
+  capabilityLookup,
+  payloadText,
   parsedPayload,
-  encodedPayload,
-  inspection,
-  validPayload,
-  upgradedPayload,
-  migratedPayload,
+  payloadInspection,
+  upgradedPayload
 ];

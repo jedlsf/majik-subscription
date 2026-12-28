@@ -96,7 +96,8 @@ try {
     "CHECKLIST.md",
     "ROADMAP.md",
     "docs/PROTOCOL.md",
-    "docs/AGREEMENTS_AND_SNAPSHOTS.md",\n    "docs/UTILITIES.md",
+    "docs/AGREEMENTS_AND_SNAPSHOTS.md",
+    "docs/UTILITIES.md",
   ]) {
     assert(
       packedFiles.has(requiredFile),
@@ -133,13 +134,20 @@ import * as types from "@thezelijah/majik-subscription/types";
 assert.equal(typeof root.createMajikSubscription, "function");
 assert.equal(typeof root.MajikSubscription, "function");
 assert.equal(typeof root.MajikSKUCapabilityRegistry, "function");
+assert.equal(typeof utils.buildSubscriptionPayload, "function");
+assert.equal(typeof utils.parseSubscriptionPayload, "function");
+assert.equal(typeof utils.serializeSubscriptionPayload, "function");
+assert.equal(typeof utils.inspectSubscriptionPayload, "function");
+assert.equal(typeof utils.isSubscriptionPayload, "function");
+assert.equal(typeof utils.migrateSubscriptionPayload, "function");
+assert.equal(typeof utils.upgradeSubscriptionPayload, "function");
 assert.equal(domain.MajikSubscription, root.MajikSubscription);
 assert.equal(typeof utils.calculateSubscriptionSubscriberMovement, "function");
 assert.equal(typeof utils.calculateSubscriptionRevenueRetention, "function");
-assert.equal(typeof utils.buildSubscriptionPayload, "function");
-assert.equal(typeof utils.parseSubscriptionPayload, "function");
-assert.equal(typeof utils.inspectSubscriptionPayload, "function");
-assert.equal(typeof utils.migrateSubscriptionPayload, "function");
+assert.equal(typeof utils.cloneSubscriptionData, "function");
+assert.equal(typeof utils.mergeSubscriptionData, "function");
+assert.equal(typeof utils.serializeSubscriptionData, "function");
+assert.equal(typeof utils.deserializeSubscriptionData, "function");
 assert.equal(enums.SubscriptionType.SAAS, "saas");
 assert.equal(Object.keys(types).length, 0);
 

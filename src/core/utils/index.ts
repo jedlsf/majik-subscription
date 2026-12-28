@@ -1,18 +1,14 @@
 /**
- * Curated public utility subpath for MajikSubscription.
- * Includes pure domain evaluators, safe data transforms and payload lifecycle helpers.
+ * Public developer-experience utilities for constructing, validating,
+ * inspecting, migrating and serializing MajikSubscription data.
  */
-export { assertSubscriptionId, isSubscriptionId } from "../types/subscription-id.js";
-export type { SubscriptionId } from "../types/subscription-id.js";
-export { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
-export { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "../entitlements/subscription-entitlements.js";
-export { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionGrossMargin, calculateSubscriptionCostPerSubscriber } from "../costing/subscription-costing.js";
-export { normalizeSubscriptionPlanning, calculateSubscriptionSubscriberMovement, setSubscriptionForecast } from "../planning/subscription-planning.js";
-export { getSubscriptionForecast, calculateSubscriptionRevenueRetention, calculateSubscriptionMetrics, calculateSubscriptionMonthlyProjection, calculateSubscriptionProfitability, calculateSubscriptionBreakEvenSubscribers } from "../finance/subscription-finance.js";
-export { createMajikSubscription, createSubscription } from "../factory/create-majik-subscription.js";
-export { cloneSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData, mergeSubscriptionData } from "./subscription-data.js";
-export {
-  buildSubscriptionPayload, parseSubscriptionPayload, serializeSubscriptionPayload,
-  inspectSubscriptionPayload, isSubscriptionPayload, upgradeSubscriptionPayload, migrateSubscriptionPayload,
-} from "./payload.js";
-export type { SubscriptionPayloadInspection, SubscriptionPayloadMigrator } from "./payload.js";
+export * from "./subscription-data.js";
+export * from "./subscription-validation.js";
+export * from "./subscription-payload.js";
+export * from "../types/subscription-id.js";
+export * from "../factory/index.js";
+export * from "../pricing/index.js";
+export * from "../entitlements/index.js";
+export * from "../costing/index.js";
+export * from "../planning/index.js";
+export * from "../finance/index.js";

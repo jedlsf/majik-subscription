@@ -8,6 +8,7 @@ import { normalizeSubscriptionPricing } from "../pricing/subscription-pricing.js
 import { normalizeSubscriptionEntitlements } from "../entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "../planning/subscription-planning.js";
+import { assertSubscriptionInterval } from "../utils/subscription-validation.js";
 /** Validate subscription-owned metadata and settings without mutating the plan. */
 export function validateSubscription<
   TType extends string,
@@ -24,15 +25,10 @@ export function validateSubscription<
       message: error instanceof Error ? error.message : "is invalid.",
     });
   try {
-    const cadence = metadata.billing.interval;
-    if (
-      !cadence ||
-      !["day", "week", "month", "year"].includes(cadence.unit) ||
-      !Number.isSafeInteger(cadence.count) ||
-      cadence.count <= 0 ||
-      cadence.count > 1200
-    )
-      throw new TypeError("Billing interval must be supported and positive.");
+    const cadence = assertSubscriptionInterval(
+      metadata.billing.interval,
+      "billing.interval"
+    );
     if (
       metadata.billing.trialDays !== undefined &&
       (!Number.isSafeInteger(metadata.billing.trialDays) ||

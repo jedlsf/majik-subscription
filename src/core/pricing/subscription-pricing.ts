@@ -16,25 +16,31 @@ import type {
 import type { SubscriptionAttributeValue } from "../types/subscription-attributes.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
-  assertRecord, assertTrimmedString, assertBoundedQuantity, assertMoneyCurrency,
-  normalizeSubscriptionBillingInterval, failValidation,
-} from "../utils/validation.js";
-const fail = failValidation;
-const object = (value: unknown, field: string): Record<string, unknown> =>
-  assertRecord(value, field, "must be an object.");
-const string = (value: unknown, field: string, max = 200): string =>
-  assertTrimmedString(value, field, max);
-const quantity = (value: unknown, field: string, zero = true): number =>
-  assertBoundedQuantity(value, field, {
-    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
-    minimum: zero ? 0 : 1,
-    message: "must be a finite " + (zero ? "non-negative" : "positive") + " quantity.",
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionString,
+  assertSubscriptionQuantity,
+  assertSubscriptionMoney,
+  assertSubscriptionInterval
+} from "../utils/subscription-validation.js";
+function object(value: unknown, field: string): Record<string, unknown> {
+  return assertSubscriptionRecord(value, field);
+}
+function string(value: unknown, field: string, max = 200): string {
+  return assertSubscriptionString(value, field, max);
+}
+function quantity(value: unknown, field: string, zero = true): number {
+  return assertSubscriptionQuantity(value, field, {
+    allowZero: zero,
+    minimum: zero ? 0 : 1
   });
-const money = (value: unknown, currency: string, field: string): MajikMoney =>
-  assertMoneyCurrency(value, currency, field, "pricing");
-const interval = (value: unknown): SubscriptionBillingInterval =>
-  normalizeSubscriptionBillingInterval(value, "pricing.interval");
-
+}
+function money(value: unknown, currency: string, field: string): MajikMoney {
+  return assertSubscriptionMoney(value, currency, field, "pricing");
+}
+function interval(value: unknown): SubscriptionBillingInterval {
+  return assertSubscriptionInterval(value, "pricing.interval");
+}
 function assertJSON(value: unknown, path: string, depth = 0): void {
   if (depth > 16) fail(path, "exceeds extension configuration depth.");
   if (value === null || typeof value === "string" || typeof value === "boolean")

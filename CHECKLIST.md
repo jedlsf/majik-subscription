@@ -14,6 +14,22 @@
 - [x] Serialization, deserialization and JSON string parsing enforce graph and input-size bounds.
 - [x] JSON serialization preserves literal __proto__ data keys without prototype mutation.
 
+## Core architecture and developer experience
+
+- [x] Align the domain structure with MajikProduct and MajikService peer conventions.
+- [x] Add a first-class `src/core/capabilities` barrel over the MajikSKU runtime capability registry.
+- [x] Add an optional, typed fourth capability generic to the plan, constructor and factory contracts.
+- [x] Keep capability instances runtime-only and exclude them from plan metadata and V1 JSON.
+- [x] Add a first-class `src/core/protocol` module for strict V1 envelope validation.
+- [x] Consolidate clone, Money projection and Money rehydration into one bounded descriptor-based traversal.
+- [x] Centralize repeated object, string, quantity, Money and month assertions under `src/core/utils`.
+- [x] Add `src/core/utils/index.ts` as the curated developer utility barrel.
+- [x] Export `./utils` from `dist/core/utils/index.js` and matching declarations.
+- [x] Preserve `src/utils.ts` as a compatibility forwarding facade.
+- [x] Add payload builders, parsers, serializers, inspectors, validators, explicit migration and upgrade helpers.
+- [x] Keep migration transforms caller-supplied; do not invent unsupported legacy protocol conversions.
+- [x] Add focused utility, capability and external consumer tests.
+
 ## Billing and pricing
 
 - [x] Day/week/month/year cadence contracts.
@@ -111,6 +127,8 @@
 - [x] Aggregate revenue churn/retention tests for closing MRR, new-MRR exclusion, zero bases, currency mismatch and invalid reductions.
 - [x] Consolidated metrics tests for ARPU, LTV, CAC payback, LTV:CAC and undefined metric reasons.
 - [x] Domain inheritance, defaults and accessor-safety tests.
+- [x] Shared utility tests for safe clone/merge, canonical Money projection/rehydration and payload lifecycle helpers.
+- [x] Runtime capability registry tests proving capability instances remain excluded from serialized plan data.
 - [x] README and API reference.
 - [x] Masterplan, checklist and roadmap.
 - [x] Installation and migration guide.
@@ -134,16 +152,3 @@
 - [ ] Publish 2.0.0 only after release approval.
 
 > Verification status: this authoring environment could not install dependencies or run the repository. No typecheck, test or build result is claimed as passing.
-
-
-## Phase 6 — DRY core, capabilities and developer utilities
-
-- [x] Add the peer-compatible `src/core/capabilities/index.ts` MajikSKU capability registry facade.
-- [x] Add `src/core/utils/index.ts` and point the `./utils` package export directly to its generated JavaScript and declarations.
-- [x] Centralize shared record, key, string, quantity, Money-currency and billing-interval validation helpers.
-- [x] Extract strict V1 envelope decoding into `src/core/protocol`; retain the existing static `MajikSubscription.parseFromJSON` API.
-- [x] Add build, parse, serialize, inspect, type predicate, canonical upgrade and explicit migration utilities.
-- [x] Preserve existing domain modules and compatibility facades; add utility and external-consumer coverage.
-- [x] Update README, API reference, architecture, masterplan, checklist and roadmap.
-- [ ] Execute `npm run check` locally after this refactor.
-- [ ] Review public declarations, package exports and behavior against the merged main branch.

@@ -1,2 +1,2 @@
-/** Backward-compatible source facade for the curated core utility API. */
+/** Compatibility facade; the supported package subpath is backed by core/utils. */
 export * from "./core/utils/index.js";

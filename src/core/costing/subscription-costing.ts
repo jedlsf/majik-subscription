@@ -17,9 +17,13 @@ import type {
 import { toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
 import {
-  assertRecord, assertTrimmedString, assertBoundedQuantity, assertMoneyCurrency,
-  normalizeSubscriptionBillingInterval, failValidation,
-} from "../utils/validation.js";
+  failSubscriptionValidation as fail,
+  assertSubscriptionRecord,
+  assertSubscriptionString,
+  assertSubscriptionQuantity,
+  assertSubscriptionMoney,
+  assertSubscriptionInterval
+} from "../utils/subscription-validation.js";
 
 type DataRecord = Record<string, unknown>;
 type MutableTotals = {
@@ -46,29 +50,28 @@ const ALLOCATION_BASES = [
   "revenue-share",
 ] as const;
 
-const fail = failValidation;
-function record(value: unknown, path: string, allowed?: readonly string[]): DataRecord {
-  return assertRecord(value, path, "must be a plain object.", allowed);
+function record(
+  value: unknown,
+  path: string,
+  allowed?: readonly string[],
+): DataRecord {
+  return assertSubscriptionRecord(value, path, allowed);
 }
-const string = (value: unknown, path: string, max = 128): string =>
-  assertTrimmedString(value, path, max);
-const quantity = (value: unknown, path: string, allowZero = true): number =>
-  assertBoundedQuantity(value, path, {
-    maximum: MAJIK_SUBSCRIPTION_LIMITS.maxQuantity,
-    minimum: allowZero ? 0 : Number.MIN_VALUE,
-    message: "must be a finite " + (allowZero ? "non-negative" : "positive") +
-      " quantity within the configured limit.",
-  });
-const interval = (value: unknown, path: string): { unit: "day" | "week" | "month" | "year"; count: number } =>
-  normalizeSubscriptionBillingInterval(value, path, {
-    strictKeys: true,
-    recordMessage: "must be a plain object.",
-    unitMessage: "must be day, week, month or year.",
-    quantityMessage: "must be a finite positive quantity within the configured limit.",
-  });
-const money = (value: unknown, currency: string, path: string): MajikMoney =>
-  assertMoneyCurrency(value, currency, path, "costing");
-
+function string(value: unknown, path: string, max = 128): string {
+  return assertSubscriptionString(value, path, max);
+}
+function quantity(value: unknown, path: string, allowZero = true): number {
+  return assertSubscriptionQuantity(value, path, { allowZero });
+}
+function interval(
+  value: unknown,
+  path: string,
+): { unit: "day" | "week" | "month" | "year"; count: number } {
+  return assertSubscriptionInterval(value, path);
+}
+function money(value: unknown, currency: string, path: string): MajikMoney {
+  return assertSubscriptionMoney(value, currency, path, "costing");
+}
 function normalizedBase(
   item: DataRecord,
   path: string,

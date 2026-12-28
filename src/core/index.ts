@@ -1,4 +1,6 @@
 export * from "./constants/subscription.js";
+export * from "./capabilities/index.js";
+export * from "./protocol/index.js";
 export * from "./contracts/subscription-domain.js";
 export * from "./contracts/subscription-pricing.js";
 export * from "./contracts/subscription-entitlements.js";
@@ -16,6 +18,3 @@ export * from "./finance/subscription-finance.js";
 export * from "./validation/subscription-validation.js";
 export * from "./factory/create-majik-subscription.js";
 export * from "./majik-subscription.js";
-
-export * from "./capabilities/index.js";
-export * from "./protocol/index.js";
