@@ -48,9 +48,10 @@ Add monthly forecasts with canonical YYYY-MM month keys and a costing model in t
 
 \`\`\`bash
 npm install
-npm run typecheck
-npm test
-npm run build
+npm run check
+
+# Or verify only the built npm package and external public API:
+npm run verify:package
 \`\`\`
 
 The package does not currently ship a CLI executable.

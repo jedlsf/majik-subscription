@@ -1,0 +1,64 @@
+{
+  "baseSchemaVersion": 1,
+  "__type": "MajikSubscription",
+  "__object": "json",
+  "id": "protocol-money-fixture",
+  "slug": "protocol-money-fixture",
+  "name": "Protocol Money Fixture",
+  "category": "SaaS",
+  "type": "saas",
+  "status": "draft",
+  "timestamp": "2026-01-01T00:00:00.000Z",
+  "last_update": "2026-01-01T00:00:00.000Z",
+  "metadata": {
+    "category": "SaaS",
+    "type": "saas",
+    "description": {
+      "text": "Protocol Money Fixture"
+    },
+    "attributes": {},
+    "billing": {
+      "interval": {
+        "unit": "month",
+        "count": 1
+      },
+      "proration": "none",
+      "autoRenewByDefault": true
+    },
+    "entitlements": {
+      "features": []
+    },
+    "costing": {
+      "currency": "PHP",
+      "components": []
+    },
+    "planning": {
+      "forecasts": []
+    },
+    "pricing": {
+      "currency": "PHP",
+      "interval": {
+        "unit": "month",
+        "count": 1
+      },
+      "components": [
+        {
+          "id": "base",
+          "name": "Base",
+          "kind": "fixed",
+          "charge": "recurring",
+          "amount": {
+            "__type": "MajikMoney",
+            "amount": "12500",
+            "currency": "PHP"
+          }
+        }
+      ]
+    }
+  },
+  "settings": {
+    "status": "draft",
+    "visibility": "private"
+  },
+  "schemaVersion": 1
+}

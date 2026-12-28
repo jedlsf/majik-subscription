@@ -88,14 +88,16 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm test && npm run build",
-    "prepublishOnly": "npm run check"
+    "check": "npm run typecheck && npm test && npm run verify:package",
+    "prepublishOnly": "npm run check",
+    "verify:package": "npm run build && node scripts/verify-package.mjs"
   },
   "dependencies": {
     "@thezelijah/majik-money": "^2.2.0",
     "@thezelijah/majik-sku": "^0.1.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

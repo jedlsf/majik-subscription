@@ -75,6 +75,7 @@
 - [x] Detailed design, formulas, example resources and implementation acceptance criteria documented in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md).
 - [x] Implement Phase 3 resource costing, quote adjustment scopes and recurring unit-economics contracts.
 - [x] Implement Phase 4 subscriber forecast refinement, churn/retention and aggregate metrics.
+- [x] Implement Phase 5 strict V1 protocol validation, Money DTO canonicality, compatibility fixtures, package consumer verification harness and agreement snapshot boundary documentation.
 
 ## Validation and serialization
 
@@ -84,8 +85,11 @@
 - [x] Duplicate pricing/entitlement identifier checks.
 - [x] MajikSKU and subscription validation composition.
 - [x] Candidate normalization and update rollback.
-- [x] Versioned MajikSubscription JSON envelope.
-- [x] Canonical MajikMoney DTO conversion and rehydration.
+- [x] Versioned MajikSubscription V1 JSON envelope and MajikSKU base V1 envelope remain versioned independently.
+- [x] Strict V1 envelope key validation rejects missing, unknown and contradictory root projections.
+- [x] MajikSubscription metadata/settings envelope fields are explicitly bounded to the supported V1 contract.
+- [x] Canonical MajikMoney DTO conversion, round-trip canonicality checks and rehydration.
+- [x] Parsing a typed in-memory toJSON projection preserves live MajikMoney instances.
 - [x] Runtime extension callbacks excluded from JSON.
 
 ## Tests and docs
@@ -99,6 +103,10 @@
 - [x] Resource costing tests for direct/shared allocation, intervals, units, tiered drivers, one-time charges, missing measurements and currency.
 - [x] Financial projection tests for net recurring adjustments, cost classification, incomplete allocations, profitability and break-even.
 - [x] Financial projection and Money serialization tests.
+- [x] Protocol V1 fixtures for minimal and nested-MajikMoney plan envelopes.
+- [x] Malformed protocol tests for schema markers, missing/unknown keys, inconsistent projections, non-canonical Money DTOs, unsupported currency, invalid JSON and payload-size limits.
+- [x] External consumer TypeScript fixture covering root, domain, utils, types and enums entry points.
+- [x] Repeatable npm pack manifest, export-target, runtime-import and external declaration verifier.
 - [x] Subscriber planning tests for movement arithmetic, average basis, expected-churn rounding, legacy compatibility, bounds and period replacement.
 - [x] Aggregate revenue churn/retention tests for closing MRR, new-MRR exclusion, zero bases, currency mismatch and invalid reductions.
 - [x] Consolidated metrics tests for ARPU, LTV, CAC payback, LTV:CAC and undefined metric reasons.
@@ -107,20 +115,21 @@
 - [x] Masterplan, checklist and roadmap.
 - [x] Installation and migration guide.
 - [x] Architecture and protocol docs.
+- [x] Future customer-agreement and immutable plan snapshot design documented.
 - [x] Architecture decisions and implementation scope consolidated into MASTERPLAN.md and docs/ARCHITECTURE.md.
 - [x] Pull request template.
 - [ ] Run typecheck in a network-enabled checkout (not executed in this authoring environment).
 - [ ] Run all Vitest tests in a network-enabled checkout (test cases authored; execution pending).
 - [ ] Run production build in a network-enabled checkout (not executed in this authoring environment).
-- [ ] Verify external consumer imports and declarations.
+- [ ] Execute the external package consumer verifier after installing dependencies (harness authored; execution pending).
 - [ ] Complete independent code review.
 
 ## Release readiness
 
 - [ ] Resolve all typecheck and test failures.
-- [ ] Verify package tarball contents and export targets.
+- [ ] Execute npm pack contents/export target verification through npm run verify:package.
 - [ ] Review migration notes against real legacy usage.
-- [ ] Review V1 serialization fixtures and malformed-input cases.
+- [ ] Execute and review V1 serialization fixtures and malformed-input cases.
 - [ ] Merge after review and verification.
 - [ ] Publish 2.0.0 only after release approval.
 

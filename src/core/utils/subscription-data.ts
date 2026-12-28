@@ -141,19 +141,37 @@ export function deserializeSubscriptionData<T>(value: T): T {
     if (Array.isArray(input))
       return input.map((v, i) => visit(v, path + "[" + i + "]", depth + 1));
     if (input !== null && typeof input === "object") {
+      if (input instanceof MajikMoney) return input;
       const item = input as Record<string, unknown>;
       if (item.__type === "MajikMoney") {
+        const keys = Reflect.ownKeys(item);
         if (
+          keys.length !== 3 ||
+          !keys.includes("__type") ||
+          !keys.includes("amount") ||
+          !keys.includes("currency") ||
+          item.__type !== "MajikMoney" ||
           typeof item.amount !== "string" ||
-          typeof item.currency !== "string" ||
-          Reflect.ownKeys(item).length !== 3
-        )
+          typeof item.currency !== "string"
+        ) {
           throw new TypeError("Serialized MajikMoney value is malformed.");
-        return MajikMoney.parseFromJSON({
+        }
+        const money = MajikMoney.parseFromJSON({
           __type: "MajikMoney",
           amount: item.amount,
           currency: item.currency,
         });
+        const canonical = money.toJSON();
+        if (
+          canonical.__type !== item.__type ||
+          canonical.amount !== item.amount ||
+          canonical.currency !== item.currency
+        ) {
+          throw new TypeError(
+            "Serialized MajikMoney value is not in canonical form.",
+          );
+        }
+        return money;
       }
       const result: Record<string, unknown> = {};
       for (const key of Reflect.ownKeys(item)) {

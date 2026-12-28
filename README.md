@@ -91,9 +91,9 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 ```
 
-## Implemented phases 0–4
+## Implemented phases 0–5
 
-The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies, resource-level unit economics and subscriber retention metrics. Subscriber forecasts distinguish opening, acquired, churned, average-active and derived ending counts. Aggregate MRR movements produce revenue churn, GRR and NRR; consolidated metrics derive ARPU and assumption-based LTV, with optional CAC payback and LTV:CAC when acquisition inputs are supplied. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
+The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies, resource-level unit economics, subscriber retention metrics and strict V1 serialization/interoperability. Subscriber forecasts distinguish opening, acquired, churned, average-active and derived ending counts. Aggregate MRR movements produce revenue churn, GRR and NRR; consolidated metrics derive ARPU and assumption-based LTV, with optional CAC payback and LTV:CAC when acquisition inputs are supplied. Protocol V1 fixtures protect canonical Money DTOs and malformed-input boundaries, while a package verifier checks npm tarball exports and external consumers. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md), [Protocol V1](docs/PROTOCOL.md), [Agreement Snapshot Design](docs/AGREEMENTS_AND_SNAPSHOTS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
 
 ## Capabilities
 
@@ -244,6 +244,10 @@ MajikSubscription does not provide customer accounts, individual subscription ag
 
 A future customer-specific agreement should reference the plan ID and preserve an agreed price/entitlement snapshot. Keep that model separate from this reusable catalogue plan.
 
+## Package verification
+
+Run `npm run verify:package` after installing dependencies. This builds the package, checks that every declared export target is included in the npm tarball, performs runtime imports from a separate consumer directory, and compiles an external TypeScript consumer against the generated declarations. `npm run check` includes this verification.
+
 ## Public imports
 
 | Import | Purpose |
@@ -265,6 +269,7 @@ Do not import internal src/core or dist/core implementation paths.
 - [Resource Costing and Unit Economics](docs/COSTING.md)
 - [Subscription Economics Design](docs/SUBSCRIPTION_ECONOMICS.md) — resource-level costing, margins, churn and retention metric design
 - [Protocol V1](docs/PROTOCOL.md)
+- [Future Customer Agreements and Immutable Plan Snapshots](docs/AGREEMENTS_AND_SNAPSHOTS.md)
 - [Migration from 1.x](MIGRATION_GUIDE.md)
 - [Masterplan](MASTERPLAN.md)
 - [Checklist](CHECKLIST.md)

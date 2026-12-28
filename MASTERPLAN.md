@@ -18,6 +18,7 @@ majik-subscription/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── .gitignore
 ├── docs/
+│   ├── AGREEMENTS_AND_SNAPSHOTS.md
 │   ├── ARCHITECTURE.md
 │   ├── COSTING.md
 │   ├── ENTITLEMENTS.md
@@ -70,7 +71,16 @@ majik-subscription/
 │   ├── majik-subscription.ts
 │   ├── types.ts
 │   └── utils.ts
+├── scripts/
+│   └── verify-package.mjs
 ├── tests/
+│   ├── consumer/
+│   │   └── public-api.consumer.mts
+│   ├── fixtures/
+│   │   ├── protocol-v1-minimal.json
+│   │   └── protocol-v1-money.json
+│   ├── protocol/
+│   │   └── subscription-protocol.test.ts
 │   ├── costing/
 │   │   └── subscription-costing.test.ts
 │   ├── domain/
@@ -115,10 +125,11 @@ majik-subscription/
 | src/core/planning | Bounded subscriber movement normalization, legacy average-only compatibility and derived churn/growth metrics |
 | src/core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, LTV and optional CAC efficiency |
 | src/core/validation | Subscription validation composed with MajikSKU |
-| src/core/serialization | Public facade for Money-aware serialization helpers |
+| src/core/serialization | Public facade for strict V1 envelope serialization and canonical Money-aware rehydration |
 | src/core/utils | Bounded clone, serialization and rehydration |
 | src facades | Supported package imports; internal core paths remain private |
-| tests | Domain-focused Vitest specifications |
+| scripts/verify-package.mjs | npm tarball, public export, runtime and external declaration verification |
+| tests | Domain-focused Vitest specifications, fixed protocol fixtures and isolated public consumer type fixture |
 
 ## Goals
 
