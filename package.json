@@ -39,15 +39,12 @@
   "files": [
     "dist",
     "README.md",
-    "MASTERPLAN.md",
-    "CHECKLIST.md",
-    "ROADMAP.md",
     "API_REFERENCE.md",
     "INSTALLATION_GUIDE.md",
+    "CLI_README.md",
     "MIGRATION_GUIDE.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
-    "RELEASE_NOTES.md",
     "LICENSE",
     "docs"
   ],

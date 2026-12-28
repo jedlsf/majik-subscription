@@ -2,7 +2,9 @@ import type { MajikMoney } from "@thezelijah/majik-money";
 import type { SubscriptionAttributeValue } from "../types/subscription-attributes.js";
 /** Calendar interval used by recurring subscription pricing. */
 export interface SubscriptionBillingInterval {
+  /** Unit used to measure the recurring interval. */
   readonly unit: "day" | "week" | "month" | "year";
+  /** Positive number of units in the interval. */
   readonly count: number;
 }
 /** Whether a component is included in each recurring cycle or charged once. */

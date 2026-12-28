@@ -2,6 +2,8 @@
 
 ## Overview
 
+This document describes the current package architecture and implemented public domain boundaries.
+
 MajikSubscription is a subscription-plan domain extension of MajikSKU. MajikSKU owns common catalogue identity and lifecycle. MajikMoney owns monetary representation and arithmetic.
 
 ```text
@@ -107,7 +109,7 @@ Cost-of-service (direct plus allocated delivery cost) is kept separate from oper
 
 Planning distinguishes starting, new, churned, average-active and derived ending subscriber counts. The deprecated activeSubscribers field remains an average-only alias for compatibility and cannot produce logo churn without an opening balance. When no period average is provided, an opening/closing arithmetic mean is used as an explicit estimate. Finance derives logo churn, aggregate gross/net revenue churn, GRR, NRR, ARPU and simplified LTV; CAC payback and LTV:CAC are available only when a per-subscriber acquisition cost is supplied. The consolidated metrics result records its calculation basis and reasons for undefined values.
 
-These are deterministic estimates over caller-supplied forecast and aggregate inputs. The SDK does not collect telemetry, determine taxes, persist costs, attribute customer cohorts or create accounting entries. See [Costing](COSTING.md) and [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
+These are deterministic estimates over caller-supplied forecast and aggregate inputs. The SDK does not collect telemetry, determine taxes, persist costs, attribute customer cohorts or create accounting entries. See [Costing and Subscription Economics](COSTING.md) for resource-cost definitions and financial formulas.
 
 ## Mutation
 

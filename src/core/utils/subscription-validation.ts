@@ -2,10 +2,15 @@ import { MajikMoney } from "@thezelijah/majik-money";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
 import { isSubscriptionPlainRecord } from "./subscription-data.js";
 
+/** Optional rules for validating a finite, non-negative or positive quantity. */
 export interface SubscriptionQuantityOptions {
+  /** Whether zero is accepted. Defaults to true. */
   readonly allowZero?: boolean;
+  /** Require a safe integer rather than any finite decimal quantity. */
   readonly integer?: boolean;
+  /** Upper bound; defaults to MAJIK_SUBSCRIPTION_LIMITS.maxQuantity. */
   readonly maximum?: number;
+  /** Lower bound; defaults to zero or Number.MIN_VALUE based on allowZero. */
   readonly minimum?: number;
 }
 
@@ -128,8 +133,11 @@ export function assertSubscriptionMonth(
   return value;
 }
 
+/** Validated calendar interval used by billing, pricing and resource costing. */
 export interface SubscriptionInterval {
+  /** Unit used to measure the interval. */
   readonly unit: "day" | "week" | "month" | "year";
+  /** Positive number of units in this interval. */
   readonly count: number;
 }
 

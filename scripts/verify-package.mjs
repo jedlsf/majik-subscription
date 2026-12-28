@@ -93,8 +93,6 @@ try {
   for (const requiredFile of [
     "README.md",
     "API_REFERENCE.md",
-    "CHECKLIST.md",
-    "ROADMAP.md",
     "docs/PROTOCOL.md",
     "docs/AGREEMENTS_AND_SNAPSHOTS.md",
     "docs/UTILITIES.md",

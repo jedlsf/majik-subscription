@@ -22,7 +22,22 @@ import { normalizeSubscriptionEntitlements } from "../entitlements/subscription-
 import { normalizeSubscriptionCosting } from "../costing/subscription-costing.js";
 import { normalizeSubscriptionPlanning } from "../planning/subscription-planning.js";
 import { MajikSubscription } from "../majik-subscription.js";
-/** Create a reusable subscription plan with draft/private defaults. */
+/**
+ * Create a reusable subscription catalogue plan with safe defaults.
+ *
+ * The caller supplies a stable ID, name and category. Omitted billing,
+ * entitlements, costing and planning fields receive documented defaults.
+ * Pricing is optional until the plan is ready to be quoted.
+ *
+ * @typeParam TType Plan classification string; defaults to a built-in type.
+ * @typeParam TId Literal or branded caller-supplied plan ID.
+ * @typeParam TAttributes Application-defined JSON-compatible attributes.
+ * @typeParam TCapability Runtime-only MajikSKU capability type.
+ * @param value Plan identity and optional commercial, catalogue and runtime settings.
+ * @returns A validated MajikSubscription instance.
+ * @throws {TypeError} When required fields or supplied plan data are invalid.
+ * @throws {RangeError} When a plan-specific collection or input limit is exceeded.
+ */
 export function createMajikSubscription<
   const TType extends string =
     (typeof SubscriptionType)[keyof typeof SubscriptionType],
@@ -129,5 +144,9 @@ export function createMajikSubscription<
   };
   return new MajikSubscription<TType, TId, TAttributes, TCapability>(init);
 }
-/** Alias for applications using the concise subscription factory name. */
+/**
+ * Alias for `createMajikSubscription`.
+ *
+ * @see createMajikSubscription
+ */
 export const createSubscription = createMajikSubscription;

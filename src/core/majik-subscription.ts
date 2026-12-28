@@ -92,7 +92,17 @@ function normalizeMetadata<TType extends string,TAttributes extends Subscription
   };
 }
 
-/** A directly SKU-derived, independently catalogueable subscription plan. */
+/**
+ * A directly SKU-derived, independently catalogueable subscription plan.
+ *
+ * A plan contains reusable commercial terms. It does not represent a customer's
+ * accepted agreement, payment state or individual subscription lifecycle.
+ *
+ * @typeParam TType Custom plan classification string.
+ * @typeParam TId Caller-supplied branded plan identifier.
+ * @typeParam TAttributes Application-defined JSON-compatible attributes.
+ * @typeParam TCapability Runtime-only MajikSKU capability type.
+ */
 export class MajikSubscription<
   TType extends string=SubscriptionTypeValue,
   TId extends string=SubscriptionId,
@@ -105,7 +115,16 @@ export class MajikSubscription<
   /** Runtime-only capabilities; excluded from catalogue JSON and metadata. */
   declare readonly capabilities: MajikSKUCapabilityRegistry<TCapability>;
 
-  /** Construct a validated plan from caller-supplied identity, metadata, settings and optional capabilities. */
+  /**
+   * Construct a validated subscription catalogue plan.
+   *
+   * Prefer `createMajikSubscription` when you want the factory defaults.
+   * Direct construction requires complete metadata and settings contracts.
+   *
+   * @param init Complete identity, metadata and settings, plus optional runtime capabilities.
+   * @throws {TypeError} When required fields, descriptors or nested data are invalid.
+   * @throws {RangeError} When a configured domain or resource limit is exceeded.
+   */
   constructor(init:MajikSubscriptionInit<TType,TId,TAttributes,TCapability>) {
     const initSnapshot = readSubscriptionOwnDataProperties(
       init,
@@ -153,7 +172,16 @@ export class MajikSubscription<
     this.assertValid();
   }
 
-  /** Merge, normalize and validate a complete candidate before committing changes. */
+  /**
+   * Merge, normalize and validate a complete candidate before committing changes.
+   *
+   * The update is atomic from the instance's perspective: invalid candidates
+   * leave the previous name, metadata, settings and timestamp unchanged.
+   *
+   * @param update Supported partial name, slug, metadata or settings changes.
+   * @returns This instance for method chaining.
+   * @throws {TypeError} When the patch contains unsafe or unsupported data.
+   */
   override update(update:MajikSubscriptionUpdate<TType,TAttributes>):this {
     const patch=cloneSubscriptionData(update,"subscription update") as Record<string,unknown>;
     const allowed=new Set(["name","slug","metadata","settings"]);
@@ -324,22 +352,56 @@ export class MajikSubscription<
     return this.update({metadata:{planning:normalizeSubscriptionPlanning(planning)} as Partial<SubscriptionMetadata<TType,TAttributes>>});
   }
 
-  /** Calculate a fresh quote from explicit quantities and selected add-ons. */
+  /**
+   * Calculate a fresh quote from explicit quantities and selected add-ons.
+   *
+   * @param input Component quantities, add-on selections and explicit tax lines.
+   * @param extensions Optional runtime callbacks for custom pricing components.
+   * @returns A line-by-line quote with recurring, one-time, adjustment, tax and total values.
+   * @throws {RangeError} When pricing is missing or a requested component cannot be quoted.
+   * @throws {TypeError} When an input, currency or extension result is invalid.
+   */
   getPriceQuote(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):SubscriptionPriceQuote {
     this.assertValid();if(!this.metadata.pricing)throw new RangeError("This plan does not have configured pricing.");return quoteSubscriptionPricing(this.metadata.pricing,input,extensions);
   }
 
-  /** Derive monthly recurring revenue for one plan configuration. */
+  /**
+   * Calculate net monthly recurring revenue for a plan configuration.
+   *
+   * Recurring discounts and surcharges are applied before the amount is
+   * normalized to a monthly equivalent. One-time charges and taxes are excluded.
+   *
+   * @param input Quantities, add-on selections and explicit tax lines for the quote.
+   * @param extensions Optional runtime callbacks for custom pricing components.
+   * @returns Net recurring revenue normalized to one month, before tax.
+   * @throws {RangeError} If pricing is not configured or a requested component cannot be quoted.
+   * @throws {TypeError} If quote inputs, extension results or plan data are invalid.
+   */
   getMRR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
-    const quote=this.getPriceQuote(input,extensions);return toMonthlyRecurringRevenue(quote.recurringTotal,quote.interval);
+    const quote=this.getPriceQuote(input,extensions);return toMonthlyRecurringRevenue(quote.netRecurringTotal,quote.interval);
   }
 
-  /** Derive annual recurring revenue as twelve times the monthly recurring equivalent. */
+  /**
+   * Calculate annual recurring revenue as twelve times net monthly recurring revenue.
+   *
+   * @param input Quantities, add-on selections and explicit tax lines for the quote.
+   * @param extensions Optional runtime callbacks for custom pricing components.
+   * @returns Net recurring revenue normalized to twelve months, before tax.
+   */
   getARR(input:SubscriptionPriceQuoteInput={},extensions?:SubscriptionPricingExtensionRegistry):MajikMoney {
     return this.getMRR(input,extensions).multiply(12);
   }
 
-  /** Calculate a detailed resource cost estimate from explicit subscriber, usage and shared-pool assumptions. */
+  /**
+   * Calculate a detailed resource cost estimate from explicit assumptions.
+   *
+   * Supply subscriber counts, every configured measured quantity and every
+   * configured shared-pool allocation needed by the cost model.
+   *
+   * @param input Subscriber counts, measured quantities and period-specific shared-pool values.
+   * @returns Auditable cost lines and totals split by treatment, attribution and charge timing.
+   * @throws {TypeError} When a required quantity, pool or money value is invalid or missing.
+   */
   getCostEstimate(input:SubscriptionCostEstimateInput={}):SubscriptionCostEstimate {
     this.assertValid();return estimateSubscriptionCosting(this.metadata.costing,input);
   }
@@ -356,7 +418,15 @@ export class MajikSubscription<
     return calculateSubscriptionCostPerSubscriber(estimate,input.subscribers??0);
   }
 
-  /** Derive one monthly financial estimate from a stored forecast and explicit adjustments. */
+  /**
+   * Derive one monthly financial estimate from a stored forecast and explicit adjustments.
+   *
+   * @param period Canonical `YYYY-MM` forecast month.
+   * @param input Optional quote quantities, add-ons, measured costs, shared pools, expenses and taxes.
+   * @returns A scenario estimate with revenue, cost, subscriber and profitability details.
+   * @throws {RangeError} When no forecast exists for the requested month.
+   * @throws {TypeError} When required pricing or cost assumptions are invalid or missing.
+   */
   getMonthlyProjection(period:string,input:SubscriptionMonthlyProjectionInput={}):SubscriptionMonthlyProjection {
     this.assertValid();return calculateSubscriptionMonthlyProjection(period,getSubscriptionForecast(this.metadata.planning,period),this.metadata.pricing,this.metadata.costing,input);
   }
@@ -498,7 +568,15 @@ export class MajikSubscription<
     return super.toBaseJSON();
   }
 
-  /** Serialize a validated plan using the versioned subscription JSON envelope. */
+  /**
+   * Serialize a validated plan using the versioned subscription JSON envelope.
+   *
+   * The returned value is detached from the live plan. Nested MajikMoney
+   * instances retain their normal canonical `toJSON` behavior.
+   *
+   * @returns A detached MajikSubscription V1 envelope.
+   * @throws {TypeError} When mutable plan data no longer satisfies the domain contract.
+   */
   override toJSON():MajikSubscriptionJSON<TType,TId,TAttributes> {
     this.assertValid();
     const base=this.toBaseJSON();
@@ -516,7 +594,21 @@ export class MajikSubscription<
     return Object.freeze(detached) as unknown as MajikSubscriptionJSON<TType,TId,TAttributes>;
   }
 
-  /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
+  /**
+   * Parse a V1 envelope and restore MajikMoney instances before validation.
+   *
+   * JSON text is limited to 2 MiB of UTF-8. Unknown or contradictory envelope
+   * fields and non-canonical Money DTOs are rejected.
+   *
+   * @typeParam TType Plan classification string.
+   * @typeParam TId Branded plan identifier.
+   * @typeParam TAttributes Application-defined attribute contract.
+   * @param input JSON text or a typed MajikSubscription V1 projection.
+   * @returns A validated live plan instance.
+   * @throws {SyntaxError} When the supplied JSON text cannot be parsed.
+   * @throws {RangeError} When the UTF-8 payload limit is exceeded.
+   * @throws {TypeError} When the envelope or plan data is invalid.
+   */
   static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId,TAttributes extends SubscriptionAttributes=SubscriptionAttributes>(input:string|MajikSubscriptionJSON<TType,TId,TAttributes>):MajikSubscription<TType,TId,TAttributes> {
     if(typeof input==="string"&&(input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength||utf8ByteLength(input)>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength))throw new RangeError("Subscription JSON exceeds the maximum supported length (UTF-8 byte limit).");
     const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
