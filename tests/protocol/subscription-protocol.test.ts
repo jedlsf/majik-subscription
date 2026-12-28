@@ -9,7 +9,7 @@ const minimalFixture = JSON.parse(
 ) as any;
 const moneyFixture = JSON.parse(
   readFileSync(new URL("../fixtures/protocol-v1-money.json", import.meta.url), "utf8"),
-) as Record<string, any>;
+) as any;
 
 function copy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;

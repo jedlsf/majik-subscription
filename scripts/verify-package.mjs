@@ -94,11 +94,19 @@ try {
   const scopedModules = join(nodeModules, "@thezelijah");
   const installedPackage = join(scopedModules, "majik-subscription");
   mkdirSync(scopedModules, { recursive: true });
-  symlinkSync(
-    packageRoot,
-    installedPackage,
-    process.platform === "win32" ? "junction" : "dir",
-  );
+  const linkType = process.platform === "win32" ? "junction" : "dir";
+  symlinkSync(packageRoot, installedPackage, linkType);
+
+  for (const dependencyName of Object.keys(packageJSON.dependencies ?? {})) {
+    const source = join(packageRoot, "node_modules", ...dependencyName.split("/"));
+    const destination = join(tempRoot, "node_modules", ...dependencyName.split("/"));
+    assert(
+      existsSync(source),
+      "Dependency " + dependencyName + " is not installed; run npm install before package verification.",
+    );
+    mkdirSync(dirname(destination), { recursive: true });
+    symlinkSync(source, destination, linkType);
+  }
 
   const runtimeSmoke = `import assert from "node:assert/strict";
 import { MajikMoney } from "@thezelijah/majik-money";
