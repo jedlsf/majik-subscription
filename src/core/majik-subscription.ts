@@ -32,8 +32,10 @@ function makeBaseInit<TType extends string,TId extends string,TAttributes extend
   init:MajikSubscriptionInit<TType,TId,TAttributes>
 ):MajikSKUInit<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
   const snapshot=init;
+  const id=ownData(snapshot,"id") as TId;
+  assertSubscriptionId(id);
   return {
-    id:assertSubscriptionId(ownData(snapshot,"id")) as TId,
+    id,
     name:ownData(snapshot,"name") as string,
     metadata:serializeSubscriptionData(ownData(snapshot,"metadata")) as unknown as SubscriptionMetadata<TType,TAttributes>,
     settings:ownData(snapshot,"settings") as SubscriptionSettings,
@@ -169,18 +171,18 @@ export class MajikSubscription<
   }
 
   /** Serialize a validated plan using the versioned subscription JSON envelope. */
-  override toJSON():MajikSubscriptionJSON<TType,TId> {
+  override toJSON():MajikSubscriptionJSON<TType,TId,TAttributes> {
     this.assertValid();const base=this.toBaseJSON();
-    return Object.freeze(serializeSubscriptionData({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,metadata:this.metadata,settings:this.settings})) as unknown as MajikSubscriptionJSON<TType,TId>;
+    return Object.freeze({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,__type:this.__type,metadata:this.metadata,settings:this.settings});
   }
 
   /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
-  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId>(input:string|MajikSubscriptionJSON<TType,TId>):MajikSubscription<TType,TId> {
+  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId,TAttributes extends SubscriptionAttributes=SubscriptionAttributes>(input:string|MajikSubscriptionJSON<TType,TId,TAttributes>):MajikSubscription<TType,TId,TAttributes> {
     if(typeof input==="string"&&input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength)throw new RangeError("Subscription JSON exceeds the maximum supported length.");
     const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
     if(!raw||typeof raw!=="object")throw new TypeError("Subscription JSON must be an object.");
     const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId>;
     if(value.schemaVersion!==MAJIK_SUBSCRIPTION_SCHEMA_VERSION||value.baseSchemaVersion!==1||value.__type!=="MajikSubscription"||value.__object!=="json")throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
-    return new MajikSubscription<TType,TId>({id:assertSubscriptionId(value.id) as TId,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType>,settings:value.settings});
+    const id=value.id;assertSubscriptionId(id);return new MajikSubscription<TType,TId,TAttributes>({id,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType,TAttributes>,settings:value.settings});
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MajikMoney } from "@thezelijah/majik-money";
-import { quoteSubscriptionPricing, type SubscriptionPricing } from "../../src/core/pricing/subscription-pricing.js";
+import { quoteSubscriptionPricing } from "../../src/core/pricing/subscription-pricing.js";
+import type { SubscriptionPricing } from "../../src/core/contracts/subscription-pricing.js";
 
 const php = (value: number) => MajikMoney.fromMajor(value, "PHP");
 const usd = (value: number) => MajikMoney.fromMajor(value, "USD");
