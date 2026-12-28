@@ -6,11 +6,14 @@ import type {
 } from "../contracts/subscription-planning.js";
 import { MAJIK_SUBSCRIPTION_LIMITS } from "../constants/subscription.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  assertSubscriptionMonth,
+  assertSubscriptionQuantity,
+  assertSubscriptionRecord
+} from "../utils/subscription-validation.js";
 
 function month(value: unknown): SubscriptionMonth {
-  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value))
-    throw new TypeError("Forecast month must use YYYY-MM.");
-  return value as SubscriptionMonth;
+  return assertSubscriptionMonth(value, "Forecast month") as SubscriptionMonth;
 }
 
 function subscriberCount(value: unknown, path: string): number {
