@@ -56,15 +56,23 @@ Implementation status is complete for this phase. Typecheck, test, build and ext
 
 Phase 3 implementation scope is complete. Typecheck, Vitest, production build, external-consumer declarations/imports and independent review remain pending and are tracked separately in CHECKLIST.md. No passing verification result is implied.
 
-## Phase 4 — Subscriber planning, churn and retention metrics
+## Phase 4 — Subscriber planning, churn and retention metrics — implementation complete; verification pending
 
-- Replace ambiguous active-subscriber forecasts with starting, new, churned and average-active counts.
-- Derive logo churn and subscriber growth from explicit period inputs.
-- Accept aggregate opening/new/expansion/contraction/churned/reactivation MRR movements.
-- Calculate revenue churn, GRR, NRR, ARPU and an assumption-based LTV estimate.
-- Add optional CAC payback and LTV:CAC helpers when callers supply acquisition assumptions.
-- Expose one consolidated subscription metrics result plus thin convenience methods.
-- Keep demand prediction, customer-level cohorts and event collection outside the core SDK.
+- [x] Replace ambiguous forecast use with explicit starting, new, churned and optional average-active subscriber counts.
+- [x] Preserve the V1 activeSubscribers field as a deprecated average-only alias for legacy data.
+- [x] Derive ending subscribers and reject negative or out-of-range subscriber balances.
+- [x] Derive average active subscribers from the opening/closing arithmetic mean when no average is supplied.
+- [x] Derive expected churn counts with documented nearest-integer rounding when starting subscribers and an expected churn rate are supplied without an observed count.
+- [x] Calculate logo churn and subscriber growth with explicit denominator semantics.
+- [x] Accept aggregate opening/new/expansion/contraction/churned/reactivation MRR movements using MajikMoney.
+- [x] Calculate closing MRR, gross/net revenue churn, GRR and NRR; exclude new MRR from GRR/NRR and return null rates for zero opening MRR.
+- [x] Calculate ARPU and simplified LTV from net MRR, recurring gross margin and monthly logo churn.
+- [x] Add optional per-subscriber CAC payback and LTV:CAC metrics with non-positive/undefined guards.
+- [x] Expose consolidated subscription metrics, focused convenience methods and pure public helpers.
+- [x] Cover subscriber movement, backwards compatibility, retention formulas, invalid aggregates, ARPU, LTV and CAC metrics with tests.
+- [x] Update API reference, architecture, protocol, economics design, README, masterplan, checklist and roadmap.
+
+Phase 4 implementation scope is complete. Typecheck, Vitest, production build, external-consumer declarations/imports and independent review remain pending and are tracked separately in CHECKLIST.md. No passing verification result is implied.
 
 ## Phase 5 — Protocol and interoperability hardening
 

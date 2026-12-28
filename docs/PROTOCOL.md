@@ -8,7 +8,9 @@ A serialized plan carries:
 - __type: MajikSubscription.
 - __object: json.
 - Common catalogue identity: ID, slug, name, category, type, status and timestamps.
-- Subscription metadata and settings, including pricing, entitlements, resource cost definitions and subscriber planning inputs.
+- Subscription metadata and settings, including pricing, entitlements, resource cost definitions and subscriber planning inputs. New V1 forecast entries may carry startingSubscribers, newSubscribers, churnedSubscribers and averageActiveSubscribers; endingSubscribers is derived during calculation. expectedChurnRate is an explicit assumption and may derive a rounded churn count when an opening count is present and no churn count is provided.
+
+The deprecated activeSubscribers forecast property remains accepted as an average-active alias for existing V1 data. It preserves monthly projection behavior, but does not supply an opening balance and therefore cannot independently produce ending subscribers or logo churn. The protocol envelope remains V1; these forecast fields are additive.
 
 The npm package major version and wire schema version are independent.
 
@@ -24,7 +26,7 @@ Pricing extension key and JSON configuration may be serialized. Runtime callback
 
 ## Derived values
 
-Quote totals, cost estimates, MRR, ARR, profitability and monthly finance projections are derived on demand and are not stored as cached plan metadata. Pricing adjustment scope is serialized as part of the plan definition; an omitted scope defaults to all quote amounts for compatibility. Legacy per-unit costing inputs are normalized to the measured-unit representation.
+Quote totals, cost estimates, MRR, ARR, profitability, subscriber movement, revenue churn/retention and consolidated subscription metrics are derived on demand and are not stored as cached plan metadata. Pricing adjustment scope is serialized as part of the plan definition; an omitted scope defaults to all quote amounts for compatibility. Legacy per-unit costing inputs are normalized to the measured-unit representation.
 
 ## Trust model
 

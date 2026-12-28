@@ -42,8 +42,8 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/pricing | Pricing normalization and quote calculation |
 | core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
 | core/costing | Resource category/rate normalization, quantity validation, interval conversion, direct/shared allocation and auditable estimates |
-| core/planning | Caller-supplied monthly subscriber forecast normalization; unambiguous forecast semantics remain Phase 4 work |
-| core/finance | Net MRR/ARR, recurring profitability, cost per subscriber, break-even and monthly scenarios |
+| core/planning | Bounded subscriber-movement normalization, legacy average-only compatibility and derived movement/churn metrics |
+| core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, assumption-based LTV and optional CAC efficiency |
 | core/validation | Subscription-specific validation composed with MajikSKU |
 | core/serialization | Public facade for Money-aware serialization helpers |
 | core/utils | Bounded clone, serialization and rehydration utilities |
@@ -85,7 +85,10 @@ Costing is resource-level and auditable: each component records category, financ
 
 Cost-of-service (direct plus allocated delivery cost) is kept separate from operating expenses. Estimates expose direct, allocated, fixed, variable, recurring and one-time totals. Recurring cost lines normalize to monthly equivalents; one-time charges remain separate. Gross, contribution and operating profitability use net recurring revenue after scoped adjustments and before tax. Cost per subscriber and break-even helpers are explicit calculations from supplied assumptions. One-time revenue and costs stay distinct from recurring unit economics.
 
-Phase 4 planning refinements and aggregate subscriber/revenue metrics remain future work. The current plan-level calculations do not collect telemetry, determine taxes, persist costs or create accounting entries. See [Costing](COSTING.md) and [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
+Planning distinguishes starting, new, churned, average-active and derived ending subscriber counts. The deprecated activeSubscribers field remains an average-only alias for compatibility and cannot produce logo churn without an opening balance. When no period average is provided, an opening/closing arithmetic mean is used as an explicit estimate. Finance derives logo churn, aggregate gross/net revenue churn, GRR, NRR, ARPU and simplified LTV; CAC payback and LTV:CAC are available only when a per-subscriber acquisition cost is supplied. The consolidated metrics result records its calculation basis and reasons for undefined values.
+
+These are deterministic estimates over caller-supplied forecast and aggregate inputs. The SDK does not collect telemetry, determine taxes, persist costs, attribute customer cohorts or create accounting entries. See [Costing](COSTING.md) and [Subscription Economics](SUBSCRIPTION_ECONOMICS.md) for formulas and acceptance criteria.
+
 ## Mutation
 
 Update methods clone and merge candidate data, normalize subscription-owned structures and validate before committing. Invalid updates restore previous data references and do not advance the update timestamp.

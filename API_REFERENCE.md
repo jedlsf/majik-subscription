@@ -25,7 +25,16 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | evaluateSeatAllocation(requestedSeats) | Calculate included seats, additional seats, remaining capacity and hard-maximum eligibility. |
 | evaluateUsageAllowance(meterId, input) | Calculate included quota, accepted carryover, overage, hard-maximum excess and next-period carryover. |
 | setCosting(costing) | Replace the delivery cost model. |
-| setPlanning(planning) | Replace monthly subscriber forecasts. |
+| setPlanning(planning) | Replace monthly subscriber forecasts using explicit movement or the deprecated average-only compatibility shape. |
+| getSubscriberMovement(month) | Return opening, new, churned, average-active and derived ending subscriber counts, churn and growth rates, plus the calculation basis. |
+| getLogoChurnRate(month) | Return churned subscribers divided by starting subscribers, or null when the opening base is unavailable/zero. |
+| getRevenueRetention(input) | Calculate closing MRR, gross/net revenue churn and GRR/NRR from aggregate MRR movement inputs. |
+| getRevenueChurnRates(input) | Return gross and net revenue churn rates. |
+| getGrossRevenueRetention(input) / getNetRevenueRetention(input) | Return GRR or NRR from aggregate MRR movements. |
+| getARPU(month, input?) | Return net monthly recurring revenue divided by average active subscribers. |
+| getEstimatedLTV(month, input?) | Return the simplified LTV estimate when churn, ARPU and gross margin are meaningful. |
+| getCACPaybackMonths(month, input?) / getLTVToCAC(month, input?) | Return optional acquisition efficiency metrics from explicitly supplied per-subscriber CAC. |
+| getSubscriptionMetrics(month, input?) | Consolidate forecast movement, monthly finance, aggregate retention, ARPU, LTV, optional CAC metrics and undefined-metric reasons. |
 | getPriceQuote(input?, extensions?) | Quote prices, add-ons, adjustments and explicit taxes. |
 | getMRR(input?, extensions?) | Convert net recurring quote value after scoped adjustments to a monthly equivalent, before tax. |
 | getARR(input?, extensions?) | Return net MRR multiplied by twelve. |
@@ -124,15 +133,21 @@ Profitability is calculated from net recurring revenue and recurring cost assump
 
 ## Planning and finance
 
-normalizeSubscriptionPlanning(value) validates and sorts YYYY-MM forecast entries.
+normalizeSubscriptionPlanning(value) validates, bounds and sorts YYYY-MM forecasts. New entries use startingSubscribers, newSubscribers, churnedSubscribers and optionally averageActiveSubscribers. Ending subscribers are derived as starting + new - churned and negative balances are rejected. When no average is supplied, the SDK uses the arithmetic mean of opening and ending counts as a simple intra-period approximation. expectedChurnRate derives a rounded churn count only when an explicit opening balance is supplied and no churn count is provided.
 
-setSubscriptionForecast(planning, entry) inserts or replaces a month.
+The old activeSubscribers field remains accepted as a deprecated alias for averageActiveSubscribers. Such an average-only legacy forecast continues to drive projections, but cannot produce logo churn or ending-subscriber metrics because its opening balance is unknown.
 
-calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input) derives net MRR/ARR, net one-time revenue, detailed resource cost lines, cost-of-service, operating expenses, gross/contribution/operating profit and margin, cost per subscriber and net profit. Explicit measured quantities and shared-pool inputs are passed through to the estimator; taxes and additional operating expenses are explicit inputs.
+calculateSubscriptionSubscriberMovement(forecast) returns the normalized movement basis, starting/new/churned/average/ending counts, logo churn and subscriber growth. Logo churn is churnedSubscribers / startingSubscribers; a zero or missing opening balance yields null.
+
+calculateSubscriptionRevenueRetention(input) accepts openingMRR, newMRR, expansionMRR, contractionMRR, churnedMRR and reactivationMRR as non-negative MajikMoney values in one currency. It returns closingMRR, gross/net revenue churn and GRR/NRR. New MRR contributes to closing MRR but is excluded from GRR and NRR. Churned plus contracted MRR cannot exceed opening MRR. A zero opening MRR base yields null rates.
+
+calculateSubscriptionMetrics(month, forecast, pricing, costing, input?) consolidates the subscriber movement and monthly projection with optional aggregate revenue movements and per-subscriber CAC. It derives ARPU from net MRR / average active subscribers and simplified LTV as ARPU × gross margin / monthly logo churn. CAC payback is CAC / monthly gross profit per active subscriber; LTV:CAC is estimated LTV / CAC. Non-positive or unavailable assumptions produce null metrics and an explanatory undefinedMetrics entry.
+
+calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input) derives net MRR/ARR, net one-time revenue, detailed resource cost lines, cost-of-service, operating expenses, gross/contribution/operating profit and margin, cost per subscriber and net profit. Cost and revenue projections use average active subscribers; acquisition-linked one-time charges use new subscribers. Explicit measured quantities and shared-pool inputs are passed through to the estimator; taxes and additional operating expenses are explicit inputs.
 
 ## Public contracts
 
-Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionPlanning, SubscriptionMonthlyForecast, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
+Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics, SubscriptionAcquisitionInput, SubscriptionMetricsInput, SubscriptionMetricUndefinedReason, SubscriptionMetrics, SubscriptionPlanning, SubscriptionMonth, SubscriptionMonthlyForecast, SubscriptionSubscriberMovement, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
 
 ## Constants
 
@@ -143,10 +158,6 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
 
 
-## Implemented phases 0–3
+## Implemented phases 0–4
 
-The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators and Phase 3 resource costing/unit economics are implemented in source. Typecheck, tests, build, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
-
-## Phase 4 economics API expansion — design target
-
-Subscriber forecast refinement and retention metrics remain future work: starting/new/churned/average-active/ending subscriber semantics, logo churn, aggregate revenue churn, GRR, NRR, ARPU, assumption-based LTV, CAC payback and LTV:CAC. These Phase 4 APIs are not implemented by the current Phase 3 work. See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the design target.
+The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics and Phase 4 subscriber planning/retention APIs are implemented in source. Typecheck, tests, build, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).

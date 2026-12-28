@@ -59,15 +59,22 @@
 - [x] Net recurring MRR/ARR after recurring adjustments and before tax; one-time revenue and taxes remain separate.
 - [x] Recurring gross, contribution and operating profitability measures.
 - [x] Cost per subscriber and explicit-assumption break-even subscriber calculation.
-- [ ] Opening/new/churned/average-active subscriber forecast semantics.
-- [ ] Logo churn, revenue churn, GRR, NRR and ARPU.
-- [ ] Assumption-based LTV and CAC payback/LTV:CAC calculations.
+- [x] Explicit starting/new/churned/average-active forecast semantics and derived ending subscriber counts.
+- [x] Deprecated activeSubscribers compatibility as average-only input without fabricated opening/ending balances.
+- [x] Bounded integer subscriber movement validation, expected-churn rounding and negative-ending rejection.
+- [x] Logo churn and subscriber growth with null handling for missing/zero opening balances.
+- [x] Aggregate MajikMoney MRR movements, closing MRR, gross/net revenue churn, GRR and NRR.
+- [x] Revenue retention excludes new MRR; zero opening MRR yields null rates and reductions cannot exceed opening MRR.
+- [x] ARPU and simplified LTV from net MRR, recurring gross margin and positive monthly logo churn.
+- [x] Optional per-subscriber CAC payback and LTV:CAC with currency, positivity and missing-input guards.
+- [x] Consolidated subscription metrics result with calculation basis and undefined-metric reasons.
+- [x] Plan convenience methods and standalone public planning/finance helpers.
 
 ## Subscription economics design
 
 - [x] Detailed design, formulas, example resources and implementation acceptance criteria documented in [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md).
 - [x] Implement Phase 3 resource costing, quote adjustment scopes and recurring unit-economics contracts.
-- [ ] Implement Phase 4 subscriber forecast refinement, churn/retention and aggregate metrics.
+- [x] Implement Phase 4 subscriber forecast refinement, churn/retention and aggregate metrics.
 
 ## Validation and serialization
 
@@ -92,6 +99,9 @@
 - [x] Resource costing tests for direct/shared allocation, intervals, units, tiered drivers, one-time charges, missing measurements and currency.
 - [x] Financial projection tests for net recurring adjustments, cost classification, incomplete allocations, profitability and break-even.
 - [x] Financial projection and Money serialization tests.
+- [x] Subscriber planning tests for movement arithmetic, average basis, expected-churn rounding, legacy compatibility, bounds and period replacement.
+- [x] Aggregate revenue churn/retention tests for closing MRR, new-MRR exclusion, zero bases, currency mismatch and invalid reductions.
+- [x] Consolidated metrics tests for ARPU, LTV, CAC payback, LTV:CAC and undefined metric reasons.
 - [x] Domain inheritance, defaults and accessor-safety tests.
 - [x] README and API reference.
 - [x] Masterplan, checklist and roadmap.

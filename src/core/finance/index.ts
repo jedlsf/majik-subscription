@@ -3,4 +3,6 @@ export {
   calculateSubscriptionMonthlyProjection,
   calculateSubscriptionProfitability,
   calculateSubscriptionBreakEvenSubscribers,
+  calculateSubscriptionRevenueRetention,
+  calculateSubscriptionMetrics,
 } from "./subscription-finance.js";
