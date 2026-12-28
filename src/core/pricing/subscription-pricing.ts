@@ -61,6 +61,8 @@ function copyQuoteObject(
  optionalKeys:ReadonlySet<string> = new Set()
 ):Record<string,unknown>{
  const source=object(value,path);
+ const prototype=Object.getPrototypeOf(source);
+ if(prototype!==Object.prototype&&prototype!==null)fail(path,"must be a plain object.");
  const result:Record<string,unknown>=Object.create(null) as Record<string,unknown>;
  for(const key of Reflect.ownKeys(source)){
   if(typeof key!=="string")fail(path,"cannot contain symbol keys.");
@@ -79,6 +81,7 @@ function normalizeQuoteInput(value:SubscriptionPriceQuoteInput,pricing:Subscript
   if(!Array.isArray(root.addOns))fail("quote input.addOns","must be an array.");
   const source=root.addOns as unknown[];
   if(source.length>MAJIK_SUBSCRIPTION_LIMITS.addOns)fail("quote input.addOns","exceeds the add-on selection limit.");
+  if(Reflect.ownKeys(source).length!==source.length+1)fail("quote input.addOns","must be a dense array without extra properties.");
   const safeSelections:Record<string,unknown>[]=[];
   for(let index=0;index<source.length;index++){
    const descriptor=Object.getOwnPropertyDescriptor(source,String(index));
