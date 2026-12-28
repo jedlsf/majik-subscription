@@ -10,7 +10,11 @@ export type SubscriptionCostBehavior = "fixed" | "variable";
 /** Scope of a measured quantity supplied to a cost estimate. */
 export type SubscriptionCostQuantityScope = "plan" | "per-subscriber";
 /** Basis used to allocate a shared resource pool to this plan. */
-export type SubscriptionCostAllocationBasis = "fixed-share" | "subscriber-share" | "usage-share" | "revenue-share";
+export type SubscriptionCostAllocationBasis =
+  | "fixed-share"
+  | "subscriber-share"
+  | "usage-share"
+  | "revenue-share";
 
 /** Shared identity and optional compatibility defaults for resource cost lines. */
 export interface SubscriptionCostComponentBase {
@@ -56,7 +60,10 @@ export interface SubscriptionTieredCostComponent extends SubscriptionCostCompone
   readonly quantityKey: string;
   readonly quantityScope: SubscriptionCostQuantityScope;
   readonly quantity?: number;
-  readonly tiers: readonly { readonly upToQuantity: number | null; readonly unitCost: MajikMoney }[];
+  readonly tiers: readonly {
+    readonly upToQuantity: number | null;
+    readonly unitCost: MajikMoney;
+  }[];
 }
 /** Shared resource pool whose source amount and allocation denominator are supplied per estimate. */
 export interface SubscriptionSharedPoolCostComponent extends SubscriptionCostComponentBase {
@@ -85,7 +92,10 @@ export type SubscriptionCostComponent =
   | SubscriptionSharedPoolCostComponent
   | SubscriptionLegacyPerUnitCostComponent;
 /** Canonical component shape returned by the normalizer. */
-export type NormalizedSubscriptionCostComponent = Exclude<SubscriptionCostComponent, SubscriptionLegacyPerUnitCostComponent>;
+export type NormalizedSubscriptionCostComponent = Exclude<
+  SubscriptionCostComponent,
+  SubscriptionLegacyPerUnitCostComponent
+>;
 
 /** Resource cost model in one currency. */
 export interface SubscriptionCosting {
@@ -116,7 +126,9 @@ export interface SubscriptionCostEstimateInput {
   /** Named resource quantities; every configured measured cost key must be supplied. */
   readonly quantities?: Readonly<Record<string, number>>;
   /** Period-specific shared pool values keyed by shared cost component ID. */
-  readonly sharedPools?: Readonly<Record<string, SubscriptionSharedCostPoolInput>>;
+  readonly sharedPools?: Readonly<
+    Record<string, SubscriptionSharedCostPoolInput>
+  >;
 }
 
 /** Reproducible allocation details retained on an estimate line. */
@@ -145,7 +157,12 @@ export interface SubscriptionCostEstimateLine {
   readonly category: string;
   readonly treatment: SubscriptionCostTreatment;
   readonly attribution: "direct" | "shared";
-  readonly kind: "fixed" | "per-subscriber" | "measured-unit" | "tiered" | "shared-pool";
+  readonly kind:
+    | "fixed"
+    | "per-subscriber"
+    | "measured-unit"
+    | "tiered"
+    | "shared-pool";
   readonly charge: SubscriptionCostCharge;
   readonly behavior: SubscriptionCostBehavior;
   readonly quantity: number | null;

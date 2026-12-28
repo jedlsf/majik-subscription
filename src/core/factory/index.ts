@@ -1,1 +1,4 @@
-export { createMajikSubscription, createSubscription } from "./create-majik-subscription.js";
+export {
+  createMajikSubscription,
+  createSubscription,
+} from "./create-majik-subscription.js";
