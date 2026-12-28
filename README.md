@@ -91,9 +91,57 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 ```
 
-## Implemented phases 0–5
+## Implemented phases 0–6
 
 The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies, resource-level unit economics, subscriber retention metrics and strict V1 serialization/interoperability. Subscriber forecasts distinguish opening, acquired, churned, average-active and derived ending counts. Aggregate MRR movements produce revenue churn, GRR and NRR; consolidated metrics derive ARPU and assumption-based LTV, with optional CAC payback and LTV:CAC when acquisition inputs are supplied. Protocol V1 fixtures protect canonical Money DTOs and malformed-input boundaries, while a package verifier checks npm tarball exports and external consumers. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md), [Protocol V1](docs/PROTOCOL.md), [Agreement Snapshot Design](docs/AGREEMENTS_AND_SNAPSHOTS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
+
+## Developer utilities
+
+The package exposes a dedicated utility entry point for payload lifecycle work and pure domain helpers:
+
+```ts
+import {
+  buildSubscriptionPayload,
+  inspectSubscriptionPayload,
+  parseSubscriptionPayload,
+  serializeSubscriptionPayload,
+  upgradeSubscriptionPayload
+} from "@thezelijah/majik-subscription/utils";
+
+const payload = buildSubscriptionPayload({
+  id: "saas-starter",
+  name: "Starter",
+  category: "SaaS"
+});
+
+const inspection = inspectSubscriptionPayload(payload);
+if (!inspection.valid) throw new Error(inspection.issues.join("; "));
+
+const plan = parseSubscriptionPayload(payload);
+const json = serializeSubscriptionPayload(plan);
+const canonicalPayload = upgradeSubscriptionPayload(payload);
+```
+
+Payload migration is explicit and caller-owned. The SDK ships V1 only; it will not infer or invent a transformation for undocumented legacy envelopes. Supply migration functions when upgrading data from a different schema.
+
+## Runtime capabilities
+
+MajikSubscription follows its MajikProduct and MajikService peers by composing the MajikSKU runtime capability registry. Capabilities are registered by stable key and remain runtime-only:
+
+```ts
+const plan = createMajikSubscription({
+  id: "enterprise",
+  name: "Enterprise",
+  category: "SaaS",
+  capabilities: [
+    { key: "billing.custom-invoice", config: { enabled: true } }
+  ]
+});
+
+const capability = plan.capabilities.get("billing.custom-invoice");
+```
+
+Capabilities are not persisted in plan JSON. Recreate the runtime capability instances when constructing a plan in another process.
 
 ## Capabilities
 

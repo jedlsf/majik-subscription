@@ -89,13 +89,7 @@ function interval(
   value: unknown,
   path: string,
 ): { unit: "day" | "week" | "month" | "year"; count: number } {
-  const item = record(value, path, ["unit", "count"]);
-  if (!["day", "week", "month", "year"].includes(String(item.unit)))
-    fail(path + ".unit", "must be day, week, month or year.");
-  const count = quantity(item.count, path + ".count", false);
-  if (!Number.isSafeInteger(count) || count > 1200)
-    fail(path + ".count", "must be a positive safe integer <= 1200.");
-  return { unit: item.unit as "day" | "week" | "month" | "year", count };
+  return assertSubscriptionInterval(value, path);
 }
 function money(value: unknown, currency: string, path: string): MajikMoney {
   if (!(value instanceof MajikMoney)) fail(path, "must be a MajikMoney value.");

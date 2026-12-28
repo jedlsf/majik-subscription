@@ -55,13 +55,7 @@ function money(value: unknown, currency: string, field: string): MajikMoney {
   return value;
 }
 function interval(value: unknown): SubscriptionBillingInterval {
-  const x = object(value, "pricing.interval");
-  if (!["day", "week", "month", "year"].includes(String(x.unit)))
-    fail("pricing.interval.unit", "is unsupported.");
-  const count = quantity(x.count, "pricing.interval.count", false);
-  if (!Number.isSafeInteger(count) || count > 1200)
-    fail("pricing.interval.count", "must be a positive safe integer <= 1200.");
-  return { unit: x.unit as SubscriptionBillingInterval["unit"], count };
+  return assertSubscriptionInterval(value, "pricing.interval");
 }
 function assertJSON(value: unknown, path: string, depth = 0): void {
   if (depth > 16) fail(path, "exceeds extension configuration depth.");

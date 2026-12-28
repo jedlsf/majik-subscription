@@ -13,7 +13,7 @@ The caller supplies an ID, name and category. Optional inputs include billing, p
 
 ## MajikSubscription
 
-MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
+MajikSubscription<TType, TId, TAttributes, TCapability> extends MajikSKU directly. The optional fourth generic constrains the runtime-only MajikSKU capability registry.
 
 | Member | Description |
 | --- | --- |
@@ -51,6 +51,45 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | parseFromJSON(input) | Parse and validate a strict V1 plan envelope; string input is bounded to 5 MB. Unknown/missing fields, inconsistent base projections and non-canonical Money DTOs are rejected. |
 
 MRR and ARR represent net recurring revenue after scoped discounts/surcharges and before tax. One-time charges, one-time adjustments and taxes are excluded from recurring revenue.
+
+## Runtime capabilities
+
+```ts
+import type { MajikSKUCapability } from "@thezelijah/majik-subscription";
+import { createMajikSubscription } from "@thezelijah/majik-subscription";
+
+type AuditCapability = MajikSKUCapability<{ enabled: boolean }, "audit.export">;
+
+const plan = createMajikSubscription<"saas", string, Record<string, never>, AuditCapability>({
+  id: "enterprise",
+  name: "Enterprise",
+  category: "SaaS",
+  capabilities: [{ key: "audit.export", config: { enabled: true } }]
+});
+
+plan.capabilities.get("audit.export");
+```
+
+The registry supports `register`, `get`, `has`, `unregister`, `list`, `clear` and `size`. Capabilities are process/runtime extensions and are excluded from `toJSON()`; applications must restore them when constructing a runtime plan after parsing.
+
+## Developer utilities — `@thezelijah/majik-subscription/utils`
+
+The `./utils` export resolves to `dist/core/utils/index.js` and its declaration file. It provides:
+
+| Helper | Purpose |
+| --- | --- |
+| `buildSubscriptionPayload(input)` | Build a normalized typed V1 payload from the convenient factory input. |
+| `parseSubscriptionPayload(input, migrations?)` | Parse a V1 payload into a validated MajikSubscription instance. |
+| `serializeSubscriptionPayload(planOrPayload)` | Return canonical JSON text for a valid V1 plan. |
+| `inspectSubscriptionPayload(input, migrations?)` | Return a non-throwing validity result with schema, identity and domain counts. |
+| `isSubscriptionPayload(input)` | Return a boolean indicating whether an input parses as a valid V1 payload. |
+| `migrateSubscriptionPayload(input, migrations)` | Apply an explicit, bounded sequence of caller-supplied schema transformations and validate the resulting V1 envelope. |
+| `upgradeSubscriptionPayload(input, migrations?)` | Return the canonical V1 envelope after explicit migrations, if required. |
+| `cloneSubscriptionData(value)` / `mergeSubscriptionData(current, patch)` | Safely detach and shallow-merge bounded data graphs without invoking accessors. |
+| `serializeSubscriptionData(value)` / `deserializeSubscriptionData(value)` | Project and rehydrate canonical MajikMoney DTOs. |
+| `assertSubscriptionString`, `assertSubscriptionQuantity`, `assertSubscriptionMoney`, `assertSubscriptionMonth`, `assertSubscriptionRecord` | Reusable validation primitives used by the domain modules. |
+
+The migration chain must provide increasing `fromVersion`/`toVersion` pairs with one transform per source version. This release ships only schema V1, so no historical migration is assumed. Migration functions receive a detached payload and must return a detached object with `schemaVersion` set to the declared target version.
 
 ## Pricing functions
 
@@ -155,7 +194,7 @@ A plan JSON snapshot captures the catalogue definition only. It does not capture
 
 ## Public contracts
 
-Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics, SubscriptionAcquisitionInput, SubscriptionMetricsInput, SubscriptionMetricUndefinedReason, SubscriptionMetrics, SubscriptionPlanning, SubscriptionMonth, SubscriptionMonthlyForecast, SubscriptionSubscriberMovement, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
+Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics, SubscriptionAcquisitionInput, SubscriptionMetricsInput, SubscriptionMetricUndefinedReason, SubscriptionMetrics, SubscriptionPlanning, SubscriptionMonth, SubscriptionMonthlyForecast, SubscriptionSubscriberMovement, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId, SubscriptionAttributes, MajikSKUCapability, MajikSKUCapabilityForKey, SubscriptionInterval, SubscriptionQuantityOptions, SubscriptionPayloadMigration and SubscriptionPayloadInspection.
 
 ## Constants
 
@@ -163,9 +202,9 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - SubscriptionStatus: DRAFT, ACTIVE, ARCHIVED, DISCONTINUED.
 - SubscriptionVisibility: PRIVATE, PUBLIC, UNLISTED.
 - MAJIK_SUBSCRIPTION_SCHEMA_VERSION: subscription wire-format version.
-- MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
+- MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits, including runtime capability registration limits.
 
 
-## Implemented phases 0–5
+## Implemented phases 0–6
 
-The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics, Phase 4 subscriber planning/retention APIs and Phase 5 protocol/interoperability hardening are implemented in source. Typecheck, tests, build, npm tarball/export verification, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
+The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics, Phase 4 subscriber planning/retention APIs, Phase 5 protocol/interoperability hardening and Phase 6 core architecture/developer-experience refactor are implemented in source. Typecheck, tests, build, npm tarball/export verification, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).

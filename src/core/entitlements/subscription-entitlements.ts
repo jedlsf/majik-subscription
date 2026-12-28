@@ -8,6 +8,12 @@ import type {
   SubscriptionUsageEvaluationInput
 } from "../contracts/subscription-entitlements.js";
 import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  assertSubscriptionRecord,
+  assertSubscriptionKeys,
+  assertSubscriptionString,
+  assertSubscriptionQuantity
+} from "../utils/subscription-validation.js";
 
 type RecordValue = Record<string, unknown>;
 
@@ -16,46 +22,19 @@ function fail(path: string, message: string): never {
 }
 
 function record(value: unknown, path: string): RecordValue {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return fail(path, "must be an object.");
-  }
-  return value as RecordValue;
+  return assertSubscriptionRecord(value, path);
 }
 
 function assertKeys(value: RecordValue, allowed: readonly string[], path: string): void {
-  const allowedSet = new Set(allowed);
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || !allowedSet.has(key)) {
-      fail(path + "." + String(key), "is not a supported property.");
-    }
-  }
+  assertSubscriptionKeys(value, allowed, path);
 }
 
 function boundedString(value: unknown, path: string, maximumLength: number): string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.trim() !== value ||
-    value.length > maximumLength
-  ) {
-    fail(path, "must be a non-empty trimmed string within " + maximumLength + " characters.");
-  }
-  return value;
+  return assertSubscriptionString(value, path, maximumLength);
 }
 
 function boundedQuantity(value: unknown, path: string, integer = false): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity ||
-    (integer && !Number.isSafeInteger(value))
-  ) {
-    fail(path, integer
-      ? "must be a non-negative safe integer within the configured quantity limit."
-      : "must be a finite non-negative quantity within the configured quantity limit.");
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path, { allowZero: true, integer });
 }
 
 /** Validate and return a detached feature, seat and usage entitlement definition. */

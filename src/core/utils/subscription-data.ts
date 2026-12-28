@@ -1,209 +1,294 @@
 import { MajikMoney } from "@thezelijah/majik-money";
-/** Clone bounded data without invoking accessors; immutable MajikMoney values remain typed. */
-export function cloneSubscriptionData<T>(
-  value: T,
-  field = "subscription data",
-): T {
-  const seen = new WeakSet<object>();
+
+export const MAJIK_SUBSCRIPTION_DATA_LIMITS = Object.freeze({
+  nodes: 50_000,
+  depth: 32,
+  properties: 1_000,
+  arrayEntries: 10_000,
+  migrations: 32
+} as const);
+
+type DataMode = "clone" | "serialize" | "deserialize";
+type MoneyDTO = { readonly __type: "MajikMoney"; readonly amount: string; readonly currency: string };
+
+function fail(path: string, message: string): never {
+  throw new TypeError(path + " " + message);
+}
+
+export function isSubscriptionPlainRecord(value: unknown): value is Record<string, unknown> {
+  try {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
+}
+
+function ownDescriptor(value: object, key: PropertyKey, path: string, requireEnumerable = true): PropertyDescriptor {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor === undefined || (requireEnumerable && !descriptor.enumerable) || !("value" in descriptor)) {
+      fail(path, "must be an enumerable own data property.");
+    }
+    return descriptor;
+  } catch (error) {
+    if (error instanceof TypeError) throw error;
+    fail(path, "cannot be inspected safely.");
+  }
+}
+
+function readMoneyDTO(value: unknown, path: string): MoneyDTO {
+  if (!isSubscriptionPlainRecord(value)) fail(path, "must be a MajikMoney DTO object.");
+  let keys: PropertyKey[];
+  try { keys = Reflect.ownKeys(value); }
+  catch { fail(path, "contains unreadable properties."); }
+  if (keys.length !== 3 || !["__type", "amount", "currency"].every((key) => keys.includes(key))) {
+    fail(path, "must contain exactly __type, amount and currency.");
+  }
+  const type = ownDescriptor(value, "__type", path + ".__type").value;
+  const amount = ownDescriptor(value, "amount", path + ".amount").value;
+  const currency = ownDescriptor(value, "currency", path + ".currency").value;
+  if (type !== "MajikMoney" || typeof amount !== "string" || typeof currency !== "string") {
+    fail(path, "contains a malformed MajikMoney DTO.");
+  }
+  let restored: MajikMoney;
+  try {
+    restored = MajikMoney.parseFromJSON({ __type: "MajikMoney", amount, currency });
+  } catch {
+    fail(path, "contains an invalid or unsupported MajikMoney value.");
+  }
+  const canonical = restored.toJSON();
+  if (canonical.amount !== amount || canonical.currency !== currency || canonical.__type !== type) {
+    fail(path, "contains a non-canonical MajikMoney DTO.");
+  }
+  return { __type: "MajikMoney", amount, currency };
+}
+
+function moneyDTO(value: MajikMoney, path: string): MoneyDTO {
+  let dto: unknown;
+  try { dto = MajikMoney.prototype.toJSON.call(value); }
+  catch { fail(path, "could not be serialized as MajikMoney."); }
+  return readMoneyDTO(dto, path);
+}
+
+function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): T {
+  const ancestors = new WeakSet<object>();
   let nodes = 0;
+
   const visit = (input: unknown, path: string, depth: number): unknown => {
-    if (++nodes > 50000 || depth > 32)
-      throw new RangeError(path + " exceeds the data graph limit.");
-    if (
-      input === null ||
-      typeof input === "string" ||
-      typeof input === "boolean"
-    )
-      return input;
+    nodes += 1;
+    if (nodes > MAJIK_SUBSCRIPTION_DATA_LIMITS.nodes || depth > MAJIK_SUBSCRIPTION_DATA_LIMITS.depth) {
+      throw new RangeError(path + " exceeds the subscription data graph limit.");
+    }
+    if (input === null || typeof input === "string" || typeof input === "boolean") return input;
     if (typeof input === "number") {
-      if (!Number.isFinite(input))
-        throw new TypeError(path + " must contain finite numbers.");
+      if (!Number.isFinite(input)) fail(path, "must contain only finite numbers.");
       return input;
     }
-    if (input instanceof MajikMoney) return input;
-    if (typeof input !== "object" || input === undefined)
-      throw new TypeError(path + " contains an unsupported value.");
-    if (seen.has(input))
-      throw new TypeError(path + " must not contain circular references.");
-    seen.add(input);
-    try {
-      if (Array.isArray(input)) {
-        if (
-          input.length > 10000 ||
-          Reflect.ownKeys(input).length !== input.length + 1
-        )
-          throw new RangeError(
-            path + " must be a dense bounded array without extra properties.",
-          );
-        const result: unknown[] = [];
-        for (let i = 0; i < input.length; i++) {
-          const d = Object.getOwnPropertyDescriptor(input, String(i));
-          if (!d || !d.enumerable || !("value" in d))
-            throw new TypeError(
-              path + "[" + i + "] must be an enumerable data property.",
-            );
-          result.push(visit(d.value, path + "[" + i + "]", depth + 1));
-        }
-        return result;
+    if (input === undefined || typeof input !== "object") {
+      fail(path, "contains an unsupported value.");
+    }
+
+    let isMoney = false;
+    try { isMoney = input instanceof MajikMoney; }
+    catch { fail(path, "cannot be inspected safely."); }
+    if (isMoney) {
+      const dto = moneyDTO(input as MajikMoney, path);
+      return mode === "serialize" ? dto : input;
+    }
+
+    if (mode === "deserialize" && isSubscriptionPlainRecord(input)) {
+      const marker = Object.getOwnPropertyDescriptor(input, "__type");
+      if (marker !== undefined && "value" in marker && marker.value === "MajikMoney") {
+        const dto = readMoneyDTO(input, path);
+        return MajikMoney.parseFromJSON(dto);
       }
-      const prototype = Object.getPrototypeOf(input);
-      if (prototype !== Object.prototype && prototype !== null)
-        throw new TypeError(path + " must contain only plain objects.");
-      const keys = Reflect.ownKeys(input);
-      if (keys.length > 1000)
-        throw new RangeError(path + " exceeds the property limit.");
-      const result: Record<string, unknown> = Object.create(null) as Record<
-        string,
-        unknown
-      >;
+    }
+
+    if (ancestors.has(input)) fail(path, "must not contain circular references.");
+    ancestors.add(input);
+    try {
+      let keys: PropertyKey[];
+      try { keys = Reflect.ownKeys(input); }
+      catch { fail(path, "contains unreadable properties."); }
+
+      let isArray = false;
+      try { isArray = Array.isArray(input); }
+      catch { fail(path, "cannot be inspected safely."); }
+      if (isArray) {
+        const array = input as unknown[];
+        const lengthDescriptor = ownDescriptor(array, "length", path + ".length", false);
+        const length: unknown = lengthDescriptor.value;
+        if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
+          length > MAJIK_SUBSCRIPTION_DATA_LIMITS.arrayEntries) {
+          throw new RangeError(path + " exceeds the supported array length.");
+        }
+        if (keys.length !== length + 1) fail(path, "must be a dense array without additional properties.");
+        const output: unknown[] = [];
+        for (let index = 0; index < length; index += 1) {
+          const descriptor = ownDescriptor(array, String(index), path + "[" + index + "]");
+          output.push(visit(descriptor.value, path + "[" + index + "]", depth + 1));
+        }
+        for (const key of keys) {
+          if (key === "length") continue;
+          if (typeof key !== "string" || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= length) {
+            fail(path, "contains an unsupported array property.");
+          }
+        }
+        return output;
+      }
+
+      if (!isSubscriptionPlainRecord(input)) {
+        fail(path, "must contain only plain objects, arrays, primitives or MajikMoney values.");
+      }
+      if (keys.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.properties) {
+        throw new RangeError(path + " exceeds the object property limit.");
+      }
+      const output: Record<string, unknown> = {};
       for (const key of keys) {
-        if (typeof key !== "string")
-          throw new TypeError(path + " cannot contain symbol properties.");
-        const d = Object.getOwnPropertyDescriptor(input, key);
-        if (!d || !d.enumerable || !("value" in d))
-          throw new TypeError(
-            path + "." + key + " must be an enumerable data property.",
-          );
-        Object.defineProperty(result, key, {
-          value: visit(d.value, path + "." + key, depth + 1),
+        if (typeof key !== "string") fail(path, "cannot contain symbol properties.");
+        const descriptor = ownDescriptor(input, key, path + "." + key);
+        Object.defineProperty(output, key, {
+          value: visit(descriptor.value, path + "." + key, depth + 1),
           enumerable: true,
           configurable: true,
-          writable: true,
+          writable: true
         });
       }
-      return result;
+      return output;
     } finally {
-      seen.delete(input);
+      ancestors.delete(input);
     }
   };
+
   return visit(value, field, 0) as T;
 }
-/** Convert nested MajikMoney instances to canonical Money JSON DTOs. */
+
+/** Clone bounded data through own data descriptors while preserving immutable MajikMoney values. */
+export function cloneSubscriptionData<T>(value: T, field = "subscription data"): T {
+  return transformSubscriptionData(value, "clone", field);
+}
+
+/** Project nested MajikMoney values to the canonical JSON DTO without invoking instance overrides. */
 export function serializeSubscriptionData<T>(value: T): T {
-  const safe = cloneSubscriptionData(value, "subscription serialization");
-  const seen = new WeakSet<object>();
-  let nodes = 0;
-  const visit = (input: unknown, path: string, depth = 0): unknown => {
-    if (++nodes > 50000 || depth > 32)
-      throw new RangeError(path + " exceeds the serialization graph limit.");
-    if (input instanceof MajikMoney) return input.toJSON();
-    if (Array.isArray(input)) {
-      if (seen.has(input))
-        throw new TypeError(path + " must not contain circular references.");
-      seen.add(input);
-      try {
-        return input.map((v, i) => visit(v, path + "[" + i + "]", depth + 1));
-      } finally {
-        seen.delete(input);
-      }
-    }
-    if (input !== null && typeof input === "object") {
-      if (seen.has(input))
-        throw new TypeError(path + " must not contain circular references.");
-      seen.add(input);
-      try {
-        const result: Record<string, unknown> = {};
-        for (const key of Reflect.ownKeys(input)) {
-          if (typeof key !== "string")
-            throw new TypeError(path + " cannot contain symbol properties.");
-          const d = Object.getOwnPropertyDescriptor(input, key);
-          if (!d || !d.enumerable || !("value" in d))
-            throw new TypeError(
-              path + "." + key + " must be an enumerable data property.",
-            );
-          Object.defineProperty(result, key, {
-            value: visit(d.value, path + "." + key, depth + 1),
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
-        }
-        return result;
-      } finally {
-        seen.delete(input);
-      }
-    }
-    return input;
-  };
-  return visit(safe, "subscription data") as T;
+  return transformSubscriptionData(value, "serialize", "subscription serialization");
 }
-/** Rehydrate the exact MajikMoney JSON marker into a MajikMoney instance. */
+
+/** Restore exact canonical MajikMoney DTOs while cloning the surrounding bounded data graph. */
 export function deserializeSubscriptionData<T>(value: T): T {
-  const safe = cloneSubscriptionData(value, "subscription deserialization");
-  let nodes = 0;
-  const visit = (
-    input: unknown,
-    path = "subscription data",
-    depth = 0,
-  ): unknown => {
-    if (++nodes > 50000 || depth > 32)
-      throw new RangeError(path + " exceeds the deserialization graph limit.");
-    if (Array.isArray(input))
-      return input.map((v, i) => visit(v, path + "[" + i + "]", depth + 1));
-    if (input !== null && typeof input === "object") {
-      if (input instanceof MajikMoney) return input;
-      const item = input as Record<string, unknown>;
-      if (item.__type === "MajikMoney") {
-        const keys = Reflect.ownKeys(item);
-        if (
-          keys.length !== 3 ||
-          !keys.includes("__type") ||
-          !keys.includes("amount") ||
-          !keys.includes("currency") ||
-          item.__type !== "MajikMoney" ||
-          typeof item.amount !== "string" ||
-          typeof item.currency !== "string"
-        ) {
-          throw new TypeError("Serialized MajikMoney value is malformed.");
-        }
-        const money = MajikMoney.parseFromJSON({
-          __type: "MajikMoney",
-          amount: item.amount,
-          currency: item.currency,
-        });
-        const canonical = money.toJSON();
-        if (
-          canonical.__type !== item.__type ||
-          canonical.amount !== item.amount ||
-          canonical.currency !== item.currency
-        ) {
-          throw new TypeError(
-            "Serialized MajikMoney value is not in canonical form.",
-          );
-        }
-        return money;
-      }
-      const result: Record<string, unknown> = {};
-      for (const key of Reflect.ownKeys(item)) {
-        if (typeof key !== "string")
-          throw new TypeError(path + " cannot contain symbol properties.");
-        const d = Object.getOwnPropertyDescriptor(item, key);
-        if (!d || !d.enumerable || !("value" in d))
-          throw new TypeError(
-            path + "." + key + " must be an enumerable data property.",
-          );
-        Object.defineProperty(result, key, {
-          value: visit(d.value, path + "." + key, depth + 1),
-          enumerable: true,
-          configurable: true,
-          writable: true,
-        });
-      }
-      return result;
-    }
-    return input;
-  };
-  return visit(safe) as T;
+  return transformSubscriptionData(value, "deserialize", "subscription deserialization");
 }
-/** Merge a plain patch over an existing value through the bounded clone boundary. */
+
+/** Shallow-merge two plain data records after independently validating and detaching both inputs. */
 export function mergeSubscriptionData<T extends object>(
   current: T,
   patch: unknown,
-  field: string,
+  field = "subscription data"
 ): T {
   const left = cloneSubscriptionData(current, field);
   const right = cloneSubscriptionData(patch, field);
-  if (right === null || typeof right !== "object" || Array.isArray(right))
+  if (!isSubscriptionPlainRecord(left) || !isSubscriptionPlainRecord(right)) {
     throw new TypeError(field + " must be a plain object.");
+  }
   return { ...left, ...right } as T;
+}
+
+/** Read one own enumerable data property without invoking an accessor. */
+export function readSubscriptionOwnDataProperty(
+  record: object,
+  key: string,
+  field = key
+): { readonly present: boolean; readonly value: unknown } {
+  let descriptor: PropertyDescriptor | undefined;
+  try { descriptor = Object.getOwnPropertyDescriptor(record, key); }
+  catch { throw new TypeError(field + " cannot be inspected safely."); }
+  if (descriptor === undefined) return { present: false, value: undefined };
+  if (!descriptor.enumerable || !("value" in descriptor)) {
+    throw new TypeError(field + " must be an enumerable own data property.");
+  }
+  return { present: true, value: descriptor.value };
+}
+
+/** Read a required own enumerable data property without invoking an accessor. */
+export function requireSubscriptionOwnDataProperty(
+  record: object,
+  key: string,
+  field = key
+): unknown {
+  const property = readSubscriptionOwnDataProperty(record, key, field);
+  if (!property.present) throw new TypeError(field + " is required.");
+  return property.value;
+}
+
+/** Snapshot an object using an explicit field allowlist and own data descriptors only. */
+export function readSubscriptionOwnDataProperties(
+  value: unknown,
+  field: string,
+  allowedKeys: readonly string[],
+  requiredKeys: readonly string[] = []
+): Record<string, unknown> {
+  if (!isSubscriptionPlainRecord(value)) throw new TypeError(field + " must be a plain object.");
+  let keys: PropertyKey[];
+  try { keys = Reflect.ownKeys(value); }
+  catch { throw new TypeError(field + " contains unreadable properties."); }
+  if (keys.length > allowedKeys.length) throw new TypeError(field + " contains too many properties.");
+  const allowed = new Set(allowedKeys);
+  const output: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (typeof key !== "string" || !allowed.has(key)) {
+      throw new TypeError(field + " contains an unsupported property " + String(key) + ".");
+    }
+    const descriptor = ownDescriptor(value, key, field + "." + key);
+    Object.defineProperty(output, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  for (const key of requiredKeys) {
+    if (!Object.prototype.hasOwnProperty.call(output, key)) {
+      throw new TypeError(field + "." + key + " is required.");
+    }
+  }
+  return output;
+}
+
+/** Snapshot a bounded dense array of references without cloning capability instances. */
+export function readBoundedSubscriptionArrayEntries(
+  value: unknown,
+  maximum: number,
+  field: string
+): unknown[] {
+  let array = false;
+  try { array = Array.isArray(value); }
+  catch { throw new TypeError(field + " cannot be inspected safely."); }
+  if (!array) throw new TypeError(field + " must be an array.");
+  const source = value as object;
+  let keys: PropertyKey[];
+  let lengthDescriptor: PropertyDescriptor | undefined;
+  try {
+    keys = Reflect.ownKeys(source);
+    lengthDescriptor = Object.getOwnPropertyDescriptor(source, "length");
+  } catch {
+    throw new TypeError(field + " contains unreadable properties.");
+  }
+  const length: unknown = lengthDescriptor?.value;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+    throw new TypeError(field + " must have a valid own array length.");
+  }
+  if (length > maximum) throw new RangeError(field + " exceeds the maximum of " + maximum + " entries.");
+  if (keys.length !== length + 1) throw new TypeError(field + " must be dense and contain no extra properties.");
+  const output: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
+    output.push(ownDescriptor(source, String(index), field + "[" + index + "]").value);
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= length) {
+      throw new TypeError(field + " contains an unsupported array property.");
+    }
+  }
+  return output;
 }

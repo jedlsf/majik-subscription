@@ -36,6 +36,8 @@ majik-subscription/
 │   │   │   ├── subscription-planning.ts
 │   │   │   ├── subscription-pricing.ts
 │   │   │   └── subscription-serialization.ts
+│   │   ├── capabilities/
+│   │   │   └── index.ts
 │   │   ├── costing/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-costing.ts
@@ -48,6 +50,9 @@ majik-subscription/
 │   │   ├── finance/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-finance.ts
+│   │   ├── protocol/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-protocol.ts
 │   │   ├── planning/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-planning.ts
@@ -60,7 +65,10 @@ majik-subscription/
 │   │   │   ├── subscription-attributes.ts
 │   │   │   └── subscription-id.ts
 │   │   ├── utils/
-│   │   │   └── subscription-data.ts
+│   │   │   ├── index.ts
+│   │   │   ├── subscription-data.ts
+│   │   │   ├── subscription-payload.ts
+│   │   │   └── subscription-validation.ts
 │   │   ├── validation/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-validation.ts
@@ -81,6 +89,8 @@ majik-subscription/
 │   │   └── protocol-v1-money.json
 │   ├── protocol/
 │   │   └── subscription-protocol.test.ts
+│   ├── utils/
+│   │   └── subscription-utils.test.ts
 │   ├── costing/
 │   │   └── subscription-costing.test.ts
 │   ├── domain/
@@ -118,6 +128,7 @@ majik-subscription/
 | src/core/constants | Lifecycle, classification, schema version and limits |
 | src/core/contracts | Billing, pricing, entitlement, costing, planning, finance and serialization contracts |
 | src/core/types | Branded plan ID and JSON-compatible custom attributes |
+| src/core/capabilities | MajikSKU runtime capability registry composition; capabilities do not serialize |
 | src/core/factory | Factory defaults and constructor input normalization |
 | src/core/pricing | Component normalization, tiering, add-ons and quote calculation |
 | src/core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
@@ -126,8 +137,9 @@ majik-subscription/
 | src/core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, LTV and optional CAC efficiency |
 | src/core/validation | Subscription validation composed with MajikSKU |
 | src/core/serialization | Public facade for strict V1 envelope serialization and canonical Money-aware rehydration |
-| src/core/utils | Bounded clone, serialization and rehydration |
-| src facades | Supported package imports; internal core paths remain private |
+| src/core/protocol | Strict, versioned JSON envelope validation |
+| src/core/utils | Shared bounded data traversal, common assertions, payload builders/parsers/inspectors, explicit migrations and pure developer helpers |
+| src facades | Supported package imports; `./utils` points to `dist/core/utils/index.js`; internal core paths remain private |
 | scripts/verify-package.mjs | npm tarball, public export, runtime and external declaration verification |
 | tests | Domain-focused Vitest specifications, fixed protocol fixtures and isolated public consumer type fixture |
 

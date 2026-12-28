@@ -14,38 +14,21 @@ function month(value: unknown): SubscriptionMonth {
 }
 
 function subscriberCount(value: unknown, path: string): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    throw new TypeError(
-      path + " must be a bounded non-negative safe integer subscriber count.",
-    );
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path, { integer: true });
 }
 
 function averageCount(value: unknown, path: string): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < 0 ||
-    value > MAJIK_SUBSCRIPTION_LIMITS.maxQuantity
-  ) {
-    throw new TypeError(path + " must be a bounded non-negative number.");
-  }
-  return value;
+  return assertSubscriptionQuantity(value, path);
 }
 
 function normalizeForecast(
   value: unknown,
   index: number,
 ): SubscriptionMonthlyForecast {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("planning.forecasts[" + index + "] must be an object.");
-  const entry = value as SubscriptionMonthlyForecast;
+  const entry = assertSubscriptionRecord(
+    value,
+    "planning.forecasts[" + index + "]"
+  ) as unknown as SubscriptionMonthlyForecast;
   const path = "planning.forecasts[" + index + "]";
   const period = month(entry.month);
   const starting =
