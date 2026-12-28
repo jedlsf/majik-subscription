@@ -190,7 +190,11 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
       if (marker !== undefined && "value" in marker && marker.value === "MajikMoney") {
         const dto = readMoneyDTO(input, path);
         addMoneyToken(dto, path);
-        return MajikMoney.parseFromJSON(dto);
+        return MajikMoney.parseFromJSON({
+          __type: dto.__type,
+          amount: dto.amount,
+          currency: dto.currency,
+        });
       }
     }
 
