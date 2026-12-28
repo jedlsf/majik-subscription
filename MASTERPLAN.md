@@ -10,7 +10,7 @@ MajikSubscription extends MajikSKU directly. It does not extend MajikService. Re
 
 ## Exact repository folder structure
 
-This is the exact target structure for this PR. It uses expanded file paths rather than shorthand grouping so the documented layout can be compared directly with the repository tree.
+This is the current target structure for the SDK after Phase 6. It uses expanded file paths rather than shorthand grouping so the documented layout can be compared directly with the repository tree.
 
 ```text
 majik-subscription/
@@ -26,6 +26,8 @@ majik-subscription/
 │   └── SUBSCRIPTION_ECONOMICS.md
 ├── src/
 │   ├── core/
+│   │   ├── capabilities/
+│   │   │   └── index.ts
 │   │   ├── constants/
 │   │   │   └── subscription.ts
 │   │   ├── contracts/
@@ -48,6 +50,9 @@ majik-subscription/
 │   │   ├── finance/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-finance.ts
+│   │   ├── protocol/
+│   │   │   ├── index.ts
+│   │   │   └── subscription-protocol.ts
 │   │   ├── planning/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-planning.ts
@@ -60,7 +65,10 @@ majik-subscription/
 │   │   │   ├── subscription-attributes.ts
 │   │   │   └── subscription-id.ts
 │   │   ├── utils/
-│   │   │   └── subscription-data.ts
+│   │   │   ├── index.ts
+│   │   │   ├── payload.ts
+│   │   │   ├── subscription-data.ts
+│   │   │   └── validation.ts
 │   │   ├── validation/
 │   │   │   ├── index.ts
 │   │   │   └── subscription-validation.ts
@@ -81,6 +89,8 @@ majik-subscription/
 │   │   └── protocol-v1-money.json
 │   ├── protocol/
 │   │   └── subscription-protocol.test.ts
+│   ├── utils/
+│   │   └── subscription-utils.test.ts
 │   ├── costing/
 │   │   └── subscription-costing.test.ts
 │   ├── domain/
@@ -115,7 +125,7 @@ majik-subscription/
 
 | Path | Responsibility |
 | --- | --- |
-| src/core/constants | Lifecycle, classification, schema version and limits |
+| src/core/capabilities | MajikSKU capability registry and public capability contracts |\n| src/core/constants | Lifecycle, classification, schema version and limits |
 | src/core/contracts | Billing, pricing, entitlement, costing, planning, finance and serialization contracts |
 | src/core/types | Branded plan ID and JSON-compatible custom attributes |
 | src/core/factory | Factory defaults and constructor input normalization |
@@ -125,8 +135,7 @@ majik-subscription/
 | src/core/planning | Bounded subscriber movement normalization, legacy average-only compatibility and derived churn/growth metrics |
 | src/core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, LTV and optional CAC efficiency |
 | src/core/validation | Subscription validation composed with MajikSKU |
-| src/core/serialization | Public facade for strict V1 envelope serialization and canonical Money-aware rehydration |
-| src/core/utils | Bounded clone, serialization and rehydration |
+| src/core/protocol | Strict V1 envelope validation, Money-aware rehydration and payload decoding |\n| src/core/serialization | Serialization contracts and protocol DTO types |\n| src/core/utils | Shared validation primitives, bounded clone/serialization, payload build/parse/inspect/upgrade/migration and curated public barrel |
 | src facades | Supported package imports; internal core paths remain private |
 | scripts/verify-package.mjs | npm tarball, public export, runtime and external declaration verification |
 | tests | Domain-focused Vitest specifications, fixed protocol fixtures and isolated public consumer type fixture |

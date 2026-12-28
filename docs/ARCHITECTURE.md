@@ -35,7 +35,8 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | Module | Responsibility |
 | --- | --- |
 | core/majik-subscription.ts | MajikSKU subclass, update/validation, domain methods, JSON projection and parsing |
-| core/capabilities | MajikSKU capability registry and public capability contracts |\n| core/factory | Factory defaults and initialization |
+| core/capabilities | MajikSKU capability registry and public capability contracts |
+| core/factory | Factory defaults and initialization |
 | core/contracts | Billing, pricing, add-on, entitlement, costing, planning, finance and protocol types |
 | core/constants | Classification, lifecycle, schema version and bounds |
 | core/types | Branded ID and JSON-compatible custom attributes |
@@ -45,8 +46,9 @@ The object is not a per-customer agreement. A separate agreement domain should r
 | core/planning | Bounded subscriber-movement normalization, legacy average-only compatibility and derived movement/churn metrics |
 | core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, assumption-based LTV and optional CAC efficiency |
 | core/validation | Subscription-specific validation composed with MajikSKU |
-| core/serialization | Public facade for Money-aware serialization helpers |
-| core/utils | Bounded clone, serialization and rehydration utilities |
+| core/protocol | Strict V1 envelope validation and Money-aware payload decoding |
+| core/serialization | Serialization contracts and DTO definitions |
+| core/utils | Shared validation primitives, bounded clone/serialization, payload lifecycle helpers and public utility barrel |
 | src facade files | Supported package subpaths |
 
 ## MajikSKU and MajikMoney
@@ -94,6 +96,10 @@ These are deterministic estimates over caller-supplied forecast and aggregate in
 Update methods clone and merge candidate data, normalize subscription-owned structures and validate before committing. Invalid updates restore previous data references and do not advance the update timestamp.
 
 Direct edits to nested metadata can bypass automatic update semantics. Prefer public setters and update methods.
+
+## Capabilities and protocol
+
+MajikSubscription exposes the MajikSKU capability registry and capability types through `core/capabilities`, following MajikProduct and MajikService. Serializable plan entitlements remain separate from runtime capability registrations. Strict V1 envelope validation and Money rehydration live in `core/protocol`; the domain class delegates parsing to that protocol boundary. The curated `core/utils` barrel contains pure domain helpers and developer-facing payload operations.
 
 ## Serialization
 

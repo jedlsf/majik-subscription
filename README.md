@@ -91,7 +91,7 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 ```
 
-## Implemented phases 0–5
+## Implemented phases 0–6
 
 The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies, resource-level unit economics, subscriber retention metrics and strict V1 serialization/interoperability. Subscriber forecasts distinguish opening, acquired, churned, average-active and derived ending counts. Aggregate MRR movements produce revenue churn, GRR and NRR; consolidated metrics derive ARPU and assumption-based LTV, with optional CAC payback and LTV:CAC when acquisition inputs are supplied. Protocol V1 fixtures protect canonical Money DTOs and malformed-input boundaries, while a package verifier checks npm tarball exports and external consumers. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md), [Protocol V1](docs/PROTOCOL.md), [Agreement Snapshot Design](docs/AGREEMENTS_AND_SNAPSHOTS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
 
@@ -278,18 +278,6 @@ Do not import internal src/core or dist/core implementation paths.
 - [Security Policy](SECURITY.md)
 - [Release Notes](RELEASE_NOTES.md)
 
-## Related projects
-
-- [MajikSKU](https://github.com/jedlsf/majik-sku) — shared SKU catalogue foundation.
-- [MajikProduct](https://github.com/jedlsf/majik-product) — product catalogue and commercial modelling.
-- [MajikService](https://github.com/jedlsf/majik-service) — service delivery and service pricing.
-- [MajikMoney](https://github.com/jedlsf/majik-money) — currency-aware monetary values and arithmetic.
-
-## License
-
-[Apache-2.0](LICENSE).
-
-Created and maintained by [Zelijah](https://thezelijah.world).
 
 
 ## Developer utilities
@@ -316,3 +304,16 @@ const canonicalPayload = upgradeSubscriptionPayload(payload);
 ```
 
 The same subpath exports pricing, entitlement, costing, planning and finance evaluators; bounded data clone/serialization helpers; and explicit migration support. See [Developer Utilities](docs/UTILITIES.md) for the full contract. Migration from historical schemas remains caller-defined: a supplied migrator must transform a detached legacy value into a valid current V1 payload.
+
+## Related projects
+
+- [MajikSKU](https://github.com/jedlsf/majik-sku) — shared SKU catalogue foundation.
+- [MajikProduct](https://github.com/jedlsf/majik-product) — product catalogue and commercial modelling.
+- [MajikService](https://github.com/jedlsf/majik-service) — service delivery and service pricing.
+- [MajikMoney](https://github.com/jedlsf/majik-money) — currency-aware monetary values and arithmetic.
+
+## License
+
+[Apache-2.0](LICENSE).
+
+Created and maintained by [Zelijah](https://thezelijah.world).

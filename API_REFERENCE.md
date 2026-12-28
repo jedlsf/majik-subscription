@@ -166,7 +166,7 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
 
 
-## Implemented phases 0–5
+## Implemented phases 0–6
 
 The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics, Phase 4 subscriber planning/retention APIs and Phase 5 protocol/interoperability hardening are implemented in source. Typecheck, tests, build, npm tarball/export verification, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
 
