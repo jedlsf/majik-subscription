@@ -35,6 +35,12 @@ function fail(path: string, message: string): never {
   throw new TypeError(path + " " + message);
 }
 
+/**
+ * Check whether a value is a plain object record with the standard or null prototype.
+ *
+ * @param value Unknown caller-supplied value.
+ * @returns True only for a non-null, non-array plain record that can be inspected safely.
+ */
 export function isSubscriptionPlainRecord(
   value: unknown,
 ): value is Record<string, unknown> {
