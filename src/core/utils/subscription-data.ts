@@ -50,7 +50,7 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   const amount = ownDescriptor(value, "amount", path + ".amount").value;
   const currency = ownDescriptor(value, "currency", path + ".currency").value;
   if (type !== "MajikMoney" || typeof amount !== "string" || typeof currency !== "string") {
-    fail(path, "contains a malformed MajikMoney DTO.");
+    fail(path, "Money value is malformed (invalid MajikMoney DTO).");
   }
   let restored: MajikMoney;
   try {
@@ -241,7 +241,7 @@ export function readSubscriptionOwnDataProperties(
   if (keys.length > allowedKeys.length) throw new TypeError(field + " contains too many properties.");
   const output: Record<string, unknown> = {};
   for (const key of keys) {
-    const descriptor = ownDescriptor(value, key, field + "." + key);
+    const descriptor = ownDescriptor(value, key, field + "." + String(key));
     Object.defineProperty(output, key, {
       value: descriptor.value,
       enumerable: true,
