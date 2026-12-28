@@ -1,6 +1,6 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import { MajikSKU, MajikSKUValidationResult } from "@thezelijah/majik-sku/majik-sku";
-import type { MajikSKUInit, MajikSKUBaseJSON } from "@thezelijah/majik-sku/majik-sku";
+import type { MajikSKUInit, MajikSKUBaseJSON, MajikSKUDeepReadonly } from "@thezelijah/majik-sku/majik-sku";
 import type { MajikSubscriptionInit, MajikSubscriptionUpdate, SubscriptionMetadata, SubscriptionSettings, SubscriptionBillingTerms } from "./contracts/subscription-domain.js";
 import type { SubscriptionAttributes } from "./types/subscription-attributes.js";
 import type { SubscriptionId } from "./types/subscription-id.js";
@@ -11,7 +11,7 @@ import type { SubscriptionEntitlements } from "./contracts/subscription-entitlem
 import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
 import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput } from "./contracts/subscription-finance.js";
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
-import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION } from "./constants/subscription.js";
+import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
 import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData, deserializeSubscriptionData } from "./utils/subscription-data.js";
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
@@ -31,9 +31,11 @@ function ownData(record:object,key:string):unknown {
 function makeBaseInit<TType extends string,TId extends string,TAttributes extends SubscriptionAttributes>(
   init:MajikSubscriptionInit<TType,TId,TAttributes>
 ):MajikSKUInit<SubscriptionMetadata<TType,TAttributes>,SubscriptionSettings,TId> {
-  const snapshot=cloneSubscriptionData(init,"subscription init");
+  const snapshot=init;
+  const id=ownData(snapshot,"id") as TId;
+  assertSubscriptionId(id);
   return {
-    id:assertSubscriptionId(ownData(snapshot,"id")) as TId,
+    id,
     name:ownData(snapshot,"name") as string,
     metadata:serializeSubscriptionData(ownData(snapshot,"metadata")) as unknown as SubscriptionMetadata<TType,TAttributes>,
     settings:ownData(snapshot,"settings") as SubscriptionSettings,
@@ -68,9 +70,10 @@ export class MajikSubscription<
 
   /** Construct a validated plan from caller-supplied identity, metadata and settings. */
   constructor(init:MajikSubscriptionInit<TType,TId,TAttributes>) {
-    super(makeBaseInit(init));
-    this.metadata=normalizeMetadata(cloneSubscriptionData(ownData(init,"metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
-    this.settings=cloneSubscriptionData(ownData(init,"settings"),"init.settings") as SubscriptionSettings;
+    const snapshot=cloneSubscriptionData(init,"subscription init") as MajikSubscriptionInit<TType,TId,TAttributes>;
+    super(makeBaseInit(snapshot));
+    this.metadata=normalizeMetadata(cloneSubscriptionData(ownData(snapshot,"metadata"),"init.metadata") as SubscriptionMetadata<TType,TAttributes>);
+    this.settings=cloneSubscriptionData(ownData(snapshot,"settings"),"init.settings") as SubscriptionSettings;
     this.assertValid();
   }
 
@@ -111,7 +114,9 @@ export class MajikSubscription<
   setPricing(pricing:SubscriptionPricing):this {
     const normalized=normalizeSubscriptionPricing(pricing);
     if(normalized.interval.unit!==this.metadata.billing.interval.unit||normalized.interval.count!==this.metadata.billing.interval.count)throw new TypeError("pricing.interval must match billing.interval.");
-    return this.update({metadata:{pricing:normalized} as Partial<SubscriptionMetadata<TType,TAttributes>>});
+    const costing=this.metadata.costing.components.length===0?{...this.metadata.costing,currency:normalized.currency}:this.metadata.costing;
+    if(costing.currency!==normalized.currency)throw new TypeError("Pricing and costing currencies must match when costing components are configured.");
+    return this.update({metadata:{pricing:normalized,costing} as Partial<SubscriptionMetadata<TType,TAttributes>>});
   }
 
   /** Replace billing terms and synchronize the configured pricing interval. */
@@ -166,17 +171,20 @@ export class MajikSubscription<
   }
 
   /** Serialize a validated plan using the versioned subscription JSON envelope. */
-  override toJSON():MajikSubscriptionJSON<TType,TId> {
+  override toJSON():MajikSubscriptionJSON<TType,TId,TAttributes> {
     this.assertValid();const base=this.toBaseJSON();
-    return Object.freeze(serializeSubscriptionData({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,metadata:this.metadata,settings:this.settings})) as unknown as MajikSubscriptionJSON<TType,TId>;
+    const metadata=cloneSubscriptionData(this.metadata,"subscription JSON metadata") as unknown as MajikSKUDeepReadonly<SubscriptionMetadata<TType,TAttributes>>;
+    const settings=cloneSubscriptionData(this.settings,"subscription JSON settings");
+    return Object.freeze({...base,schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,__type:this.__type,metadata,settings});
   }
 
   /** Parse a version 1 envelope and restore MajikMoney instances before validation. */
-  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId>(input:string|MajikSubscriptionJSON<TType,TId>):MajikSubscription<TType,TId> {
+  static parseFromJSON<TType extends string=SubscriptionTypeValue,TId extends string=SubscriptionId,TAttributes extends SubscriptionAttributes=SubscriptionAttributes>(input:string|MajikSubscriptionJSON<TType,TId,TAttributes>):MajikSubscription<TType,TId,TAttributes> {
+    if(typeof input==="string"&&input.length>MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength)throw new RangeError("Subscription JSON exceeds the maximum supported length.");
     const raw=typeof input==="string"?JSON.parse(input) as unknown:cloneSubscriptionData(input,"subscription JSON");
     if(!raw||typeof raw!=="object")throw new TypeError("Subscription JSON must be an object.");
-    const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId>;
+    const value=deserializeSubscriptionData(raw) as MajikSubscriptionJSON<TType,TId,TAttributes>;
     if(value.schemaVersion!==MAJIK_SUBSCRIPTION_SCHEMA_VERSION||value.baseSchemaVersion!==1||value.__type!=="MajikSubscription"||value.__object!=="json")throw new TypeError("Unsupported or malformed MajikSubscription JSON envelope.");
-    return new MajikSubscription<TType,TId>({id:assertSubscriptionId(value.id) as TId,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as SubscriptionMetadata<TType>,settings:value.settings});
+    const id=value.id;assertSubscriptionId(id);return new MajikSubscription<TType,TId,TAttributes>({id,name:value.name,slug:value.slug,timestamp:value.timestamp,last_update:value.last_update,metadata:value.metadata as unknown as SubscriptionMetadata<TType,TAttributes>,settings:value.settings});
   }
 }

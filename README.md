@@ -91,6 +91,10 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 \`\`\`
 
+## Phase 0 and Phase 1 foundation
+
+The current implementation provides the MajikSKU-derived subscription-plan domain and modular commercial pricing. The public factory preserves caller-supplied identifier and custom-attribute types. Pricing supports fixed, unit, metered usage, volume and graduated tiers, add-ons, adjustments, explicit tax lines and runtime pricing extensions. See the [API Reference](API_REFERENCE.md) for the implemented contract and the [Roadmap](ROADMAP.md) for phase and verification status.
+
 ## Capabilities
 
 | Domain | What it models |
@@ -109,7 +113,7 @@ console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 
 A volume tier chooses one rate and applies it to all measured units. A graduated schedule applies each rate only to units in that tier's band. Tier upper bounds must be strictly ascending and the final tier must be unbounded.
 
-Price components can be recurring or one-time. Add-ons contain one or more components. Percentage adjustments are applied to the pre-tax quote subtotal. Tax amounts are supplied explicitly; the SDK does not infer tax rates or tax jurisdiction.
+Price components can be recurring or one-time. Add-ons contain one or more components. Percentage adjustments use fractional rates (0.1 means 10%) and are applied to the pre-tax quote subtotal. Tax amounts are supplied explicitly; the SDK does not infer tax rates or tax jurisdiction.
 
 ### Custom price extensions
 

@@ -9,7 +9,7 @@ createMajikSubscription(input: CreateMajikSubscriptionInput): MajikSubscription
 createSubscription(input: CreateMajikSubscriptionInput): MajikSubscription
 \`\`\`
 
-The caller supplies an ID, name and category. Optional inputs include billing, pricing, entitlements, costing, planning, classification and common SKU metadata. Defaults are draft/private, monthly billing, empty features, empty costing and no forecasts. Pricing may be omitted until a plan is ready to quote.
+The caller supplies an ID, name and category. Optional inputs include billing, pricing, entitlements, costing, planning, classification and common SKU metadata. Defaults are draft/private, monthly billing, empty features, empty costing and no forecasts. Pricing may be omitted until a plan is ready to quote. Factory generics preserve the caller-supplied ID and custom-attribute types.
 
 ## MajikSubscription
 
@@ -18,7 +18,7 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | Member | Description |
 | --- | --- |
 | setAttributes(attributes) | Replace application-defined JSON attributes. |
-| setPricing(pricing) | Replace normalized pricing; interval must match billing terms. |
+| setPricing(pricing) | Replace normalized pricing; interval must match billing terms. An empty costing model adopts the new pricing currency; configured cost lines prevent cross-currency updates. |
 | setBilling(billing) | Replace billing terms and synchronize an existing pricing interval. |
 | setEntitlements(entitlements) | Replace feature, seat and usage entitlements. |
 | setCosting(costing) | Replace the delivery cost model. |
@@ -30,7 +30,7 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | getMonthlyProjection(month, input?) | Derive one monthly finance scenario. |
 | toBaseJSON() | Return the shared MajikSKU base projection. |
 | toJSON() | Return the versioned MajikSubscription JSON envelope. |
-| parseFromJSON(input) | Parse and validate a V1 plan envelope. |
+| parseFromJSON(input) | Parse and validate a V1 plan envelope; string input is bounded to 5 MB. |
 
 MRR and ARR represent recurring list-price equivalents. They exclude one-time charges, discounts, surcharges and taxes.
 
@@ -55,9 +55,11 @@ Component kinds:
 
 A volume tier applies one selected rate to every measured unit. A graduated schedule applies each tier rate only to its marginal band.
 
-An add-on groups components and defines optional/required/default/maximum quantities. An adjustment is a fixed or percentage discount/surcharge. Tax amounts are explicit inputs, never inferred.
+An add-on groups components and defines optional/required/default/maximum quantities. A required add-on must be selected at quote time; it does not need a default quantity. Quote selections must be positive safe integers within the configured maximum. An adjustment is a fixed or percentage discount/surcharge. Percentage rates are fractions (0.1 means 10%) and apply to the pre-tax quote subtotal. Tax amounts are explicit inputs, never inferred.
 
-Custom callbacks must return a non-negative MajikMoney in the plan currency. Callbacks are not serialized with plan data.
+Custom callbacks must return a non-negative MajikMoney in the plan currency. A runtime extension registry may be a Map or a plain own-data-property record. Extension configuration is deeply frozen for the duration of the callback. Callbacks are not serialized with plan data.
+
+Quote inputs are cloned through the bounded data boundary; accessors, unsupported prototypes, unknown component quantity keys, duplicate add-on selections, duplicate quote-line IDs and wrong-currency tax amounts are rejected. Base and nested add-on components share one aggregate limit.
 
 ## Entitlements
 
@@ -91,6 +93,10 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - MAJIK_SUBSCRIPTION_SCHEMA_VERSION: subscription wire-format version.
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
 
+
+## Implemented Phase 0 and Phase 1 behavior
+
+The Phase 0 domain/package foundation and Phase 1 modular pricing implementation are present in the current source. The verification commands remain pending until executed in a network-enabled checkout; see [Checklist](CHECKLIST.md).
 
 ## Next economics API expansion — design target
 
