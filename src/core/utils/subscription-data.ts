@@ -55,7 +55,10 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   let restored: MajikMoney;
   try {
     restored = MajikMoney.parseFromJSON({ __type: "MajikMoney", amount, currency });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && /unsupported currency/i.test(error.message)) {
+      fail(path, "contains a MajikMoney DTO with an unsupported currency.");
+    }
     fail(path, "contains an invalid or unsupported MajikMoney value.");
   }
   const canonical = restored.toJSON();
