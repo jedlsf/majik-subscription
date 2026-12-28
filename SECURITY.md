@@ -52,3 +52,5 @@ These controls are input validation and tamper detection within the current in-m
 - The package does not persist data, enforce authorization, own customer agreements, schedule payments or provide transactional concurrency controls.
 
 Use ordinary data objects from a trusted boundary where possible. Do not treat successful parsing as proof of trust.
+
+Money DTO fields are separately bounded before MajikMoney rehydration: the minor-unit amount text is limited to 256 characters and the currency code must contain exactly three characters. This prevents oversized decimal strings from reaching the arbitrary-precision parser.

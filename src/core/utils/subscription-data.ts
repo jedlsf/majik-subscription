@@ -10,6 +10,8 @@ export const MAJIK_SUBSCRIPTION_DATA_LIMITS = Object.freeze({
   properties: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
   arrayEntries: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
   aggregatePayloadBytes: MAJIK_SKU_SECURITY_LIMITS.aggregatePayloadBytes,
+  moneyAmountCharacters: 256,
+  currencyCodeCharacters: 3,
   migrations: 32,
 } as const);
 
@@ -77,6 +79,16 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
     typeof currency !== "string"
   ) {
     fail(path, "Money value is malformed (invalid MajikMoney DTO).");
+  }
+  if (amount.length > MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters) {
+    throw new RangeError(
+      path + ".amount exceeds the maximum of " +
+      MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters +
+      " characters for a MajikMoney DTO.",
+    );
+  }
+  if (currency.length !== MAJIK_SUBSCRIPTION_DATA_LIMITS.currencyCodeCharacters) {
+    fail(path + ".currency", "must be a three-character ISO currency code.");
   }
   let restored: MajikMoney;
   try {

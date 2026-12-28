@@ -5,6 +5,7 @@ import { MajikSubscription } from "../../src/core/majik-subscription.js";
 import {
   MAJIK_SUBSCRIPTION_DATA_LIMITS,
   cloneSubscriptionData,
+  deserializeSubscriptionData,
 } from "../../src/core/utils/subscription-data.js";
 import { normalizeSubscriptionPricing } from "../../src/core/pricing/subscription-pricing.js";
 import { normalizeSubscriptionPlanning } from "../../src/core/planning/subscription-planning.js";
@@ -67,6 +68,23 @@ describe("MajikSubscription final security hardening", () => {
     expect(() => cloneSubscriptionData(excessiveArray)).toThrow(
       /supported array length/i,
     );
+  });
+
+  it("bounds Money DTO fields before invoking the arbitrary-precision parser", () => {
+    const excessiveAmount = {
+      __type: "MajikMoney",
+      amount: "9".repeat(MAJIK_SUBSCRIPTION_DATA_LIMITS.moneyAmountCharacters + 1),
+      currency: "PHP",
+    };
+    expect(() => deserializeSubscriptionData(excessiveAmount)).toThrow(
+      /maximum of 256 characters/i,
+    );
+
+    expect(() => deserializeSubscriptionData({
+      __type: "MajikMoney",
+      amount: "100",
+      currency: "PHIL",
+    })).toThrow(/three-character ISO currency code/i);
   });
 
   it("applies the UTF-8 payload limit before parsing multibyte JSON input", () => {

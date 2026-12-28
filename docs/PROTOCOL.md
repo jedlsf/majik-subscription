@@ -22,7 +22,7 @@ The parser accepts either JSON text or a typed in-memory toJSON projection. Pars
 
 ## Input resource bounds and nested shape validation
 
-Both JSON text and direct in-memory payloads pass bounded data processing. JSON text is limited to 2 MiB of UTF-8 before parsing. The descriptor-based graph traversal limits aggregate encoded JSON data to 2 MiB, depth to 32, visited nodes to 50,000, object properties to 512 per object and array entries to 512 per array. Explicit migration chains are limited to 32 steps.
+Both JSON text and direct in-memory payloads pass bounded data processing. JSON text is limited to 2 MiB of UTF-8 before parsing. The descriptor-based graph traversal limits aggregate encoded JSON data to 2 MiB, depth to 32, visited nodes to 50,000, object properties to 512 per object and array entries to 512 per array. Explicit migration chains are limited to 32 steps. A Money DTO amount string is limited to 256 characters and its currency code must contain exactly three characters before MajikMoney rehydration.
 
 The traversal requires own enumerable data properties for record fields, rejects accessors and symbol keys, and rejects sparse or decorated arrays. It rejects circular graphs, unsupported value types, non-finite numbers and unsupported object prototypes. Detached records use null prototypes; detached arrays and canonical Money DTOs are protected from inherited serialization hooks.
 
