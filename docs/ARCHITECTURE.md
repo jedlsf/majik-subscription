@@ -97,4 +97,4 @@ Direct edits to nested metadata can bypass automatic update semantics. Prefer pu
 
 ## Serialization
 
-MajikSubscription owns schemaVersion; MajikSKU owns baseSchemaVersion. MajikMoney instances are converted to canonical Money JSON DTOs. Extension callbacks and derived projections are excluded. See [Protocol V1](PROTOCOL.md).
+MajikSubscription owns schemaVersion; MajikSKU owns baseSchemaVersion. MajikMoney instances are converted to canonical Money JSON DTOs and rehydrated only when the DTO round-trips to MajikMoney's canonical output. The V1 parser rejects unsupported/missing envelope fields and mismatched base projections; protocol fixtures protect the serialized shape. Extension callbacks and derived projections are excluded. A plan snapshot is still not a customer agreement; see [Protocol V1](PROTOCOL.md) and [Future Customer Agreements and Immutable Plan Snapshots](AGREEMENTS_AND_SNAPSHOTS.md).

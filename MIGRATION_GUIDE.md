@@ -53,7 +53,7 @@ Legacy addCOS, pushCOS, updateCOS, removeCOS and cached subtotal fields are repl
 
 ## Capacity and subscriber forecasts
 
-Move forecast data into planning.forecasts with canonical YYYY-MM month keys and active/new/churned subscriber assumptions. Hard seat or usage limits belong under entitlements instead of forecasts.
+Move forecast data into planning.forecasts with canonical YYYY-MM month keys and explicit startingSubscribers, newSubscribers, churnedSubscribers and optional averageActiveSubscribers. Ending subscribers are derived. The legacy activeSubscribers property remains a deprecated average-only alias for existing V1 records and cannot establish an opening balance or logo-churn rate. Hard seat or usage limits belong under entitlements instead of forecasts.
 
 ## Financial snapshots and methods
 
@@ -67,7 +67,9 @@ These produce estimates, not ledger entries. Tax and expense assumptions must be
 
 ## Serialization
 
-2.0 owns a versioned MajikSubscription V1 JSON envelope and rehydrates canonical MajikMoney DTO values. Legacy 1.x snapshots are not accepted implicitly. Write an explicit migration transform and preserve original records until verified.
+2.0 owns a versioned MajikSubscription V1 JSON envelope and rehydrates canonical MajikMoney DTO values. The V1 parser rejects missing, unknown or contradictory envelope fields and non-canonical Money DTOs. Protocol fixtures protect the serialized data shape. Legacy 1.x snapshots are not accepted implicitly. Write an explicit migration transform and preserve original records until verified.
+
+The V1 plan projection remains a catalogue snapshot, not a customer agreement. A future agreement domain must preserve the accepted quote result, selected add-ons, accepted entitlements, plan provenance and acceptance evidence separately. See [Future Customer Agreements and Immutable Plan Snapshots](docs/AGREEMENTS_AND_SNAPSHOTS.md).
 
 ## Customer agreements
 

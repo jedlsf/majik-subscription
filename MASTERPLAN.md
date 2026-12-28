@@ -18,6 +18,7 @@ majik-subscription/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── .gitignore
 ├── docs/
+│   ├── AGREEMENTS_AND_SNAPSHOTS.md
 │   ├── ARCHITECTURE.md
 │   ├── COSTING.md
 │   ├── ENTITLEMENTS.md

@@ -74,13 +74,21 @@ Phase 3 implementation scope is complete. Typecheck, Vitest, production build, e
 
 Phase 4 implementation scope is complete. Typecheck, Vitest, production build, external-consumer declarations/imports and independent review remain pending and are tracked separately in CHECKLIST.md. No passing verification result is implied.
 
-## Phase 5 — Protocol and interoperability hardening
+## Phase 5 — Protocol and interoperability hardening — implementation complete; verification pending
 
-- Maintain the versioned V1 JSON envelope.
-- Verify canonical MajikMoney DTO behavior.
-- Add malformed-input and protocol compatibility fixtures.
-- Verify package exports and declarations in external consumers.
-- Document future agreement references and plan snapshots.
+- [x] Preserve the MajikSubscription V1 and MajikSKU base V1 envelope versions.
+- [x] Require complete, exact V1 envelope fields and reject unknown/missing top-level, metadata and settings fields.
+- [x] Reject inconsistent root category/type/status projections instead of ignoring contradictory values.
+- [x] Preserve nested live MajikMoney instances when parsing an in-memory toJSON projection.
+- [x] Verify canonical MajikMoney DTOs by rehydrating and comparing the exact canonical amount/currency/type projection.
+- [x] Add fixed minimal and Money-bearing V1 compatibility fixtures.
+- [x] Add malformed envelope, version, projection, Money DTO, JSON syntax and payload-size regression tests.
+- [x] Add a repeatable external-consumer fixture for the root, domain, utils, types and enums package entry points.
+- [x] Add an npm-pack/export/runtime/declaration verification script and include it in npm run check.
+- [x] Document future customer-agreement references, immutable accepted plan snapshots and resolved quote preservation.
+- [x] Update protocol, migration, API, architecture, README, masterplan, checklist and roadmap documentation.
+
+Phase 5 implementation scope is complete. Typecheck, Vitest, production build, npm tarball/export verification, external runtime/declaration verification and independent review remain pending in CHECKLIST.md. Run npm run check in a dependency-installed checkout; no passing verification result is implied.
 
 ## Phase 6 — Separate customer agreement domain (future design)
 

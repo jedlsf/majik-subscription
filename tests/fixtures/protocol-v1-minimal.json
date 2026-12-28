@@ -1,0 +1,44 @@
+{
+  "baseSchemaVersion": 1,
+  "__type": "MajikSubscription",
+  "__object": "json",
+  "id": "protocol-fixture",
+  "slug": "protocol-fixture",
+  "name": "Protocol Fixture",
+  "category": "SaaS",
+  "type": "saas",
+  "status": "draft",
+  "timestamp": "2026-01-01T00:00:00.000Z",
+  "last_update": "2026-01-01T00:00:00.000Z",
+  "metadata": {
+    "category": "SaaS",
+    "type": "saas",
+    "description": {
+      "text": "Protocol Fixture"
+    },
+    "attributes": {},
+    "billing": {
+      "interval": {
+        "unit": "month",
+        "count": 1
+      },
+      "proration": "none",
+      "autoRenewByDefault": true
+    },
+    "entitlements": {
+      "features": []
+    },
+    "costing": {
+      "currency": "PHP",
+      "components": []
+    },
+    "planning": {
+      "forecasts": []
+    }
+  },
+  "settings": {
+    "status": "draft",
+    "visibility": "private"
+  },
+  "schemaVersion": 1
+}

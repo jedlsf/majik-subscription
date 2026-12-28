@@ -48,7 +48,7 @@ MajikSubscription<TType, TId, TAttributes> extends MajikSKU directly.
 | getBreakEvenSubscribers(input) | Calculate the whole subscriber count needed to cover fixed monthly cost of service from explicit unit assumptions. |
 | toBaseJSON() | Return the shared MajikSKU base projection. |
 | toJSON() | Return the versioned MajikSubscription JSON envelope. |
-| parseFromJSON(input) | Parse and validate a V1 plan envelope; string input is bounded to 5 MB. |
+| parseFromJSON(input) | Parse and validate a strict V1 plan envelope; string input is bounded to 5 MB. Unknown/missing fields, inconsistent base projections and non-canonical Money DTOs are rejected. |
 
 MRR and ARR represent net recurring revenue after scoped discounts/surcharges and before tax. One-time charges, one-time adjustments and taxes are excluded from recurring revenue.
 
@@ -145,6 +145,14 @@ calculateSubscriptionMetrics(month, forecast, pricing, costing, input?) consolid
 
 calculateSubscriptionMonthlyProjection(month, forecast, pricing, costing, input) derives net MRR/ARR, net one-time revenue, detailed resource cost lines, cost-of-service, operating expenses, gross/contribution/operating profit and margin, cost per subscriber and net profit. Cost and revenue projections use average active subscribers; acquisition-linked one-time charges use new subscribers. Explicit measured quantities and shared-pool inputs are passed through to the estimator; taxes and additional operating expenses are explicit inputs.
 
+## Protocol and package interoperability
+
+The serialized format is MajikSubscription schema V1 layered over MajikSKU base schema V1. The parser accepts JSON text, a plain V1 envelope object or a typed in-memory toJSON projection. It validates the complete envelope, rejects unknown fields and inconsistent root projections, and verifies that every serialized MajikMoney DTO round-trips to its canonical MajikMoney.toJSON() shape. Protocol fixtures are in tests/fixtures and are exercised by the protocol test suite.
+
+Run `npm run verify:package` to build and verify npm tarball contents, declared export targets, runtime public imports and TypeScript declarations from an external consumer fixture. `npm run check` includes this command.
+
+A plan JSON snapshot captures the catalogue definition only. It does not capture a customer's selected quote, acceptance or agreement lifecycle. See [Future Customer Agreements and Immutable Plan Snapshots](docs/AGREEMENTS_AND_SNAPSHOTS.md).
+
 ## Public contracts
 
 Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPricing, SubscriptionPriceComponent, SubscriptionPriceTier, SubscriptionAddOn, SubscriptionPriceAdjustment, SubscriptionPriceQuote, SubscriptionEntitlements, SubscriptionFeatureEntitlement, SubscriptionSeatEntitlement, SubscriptionUsageEntitlement, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageEvaluationInput, SubscriptionUsageAllowanceEvaluation, SubscriptionCosting, SubscriptionCostComponent, SubscriptionCostTreatment, SubscriptionCostCharge, SubscriptionCostBehavior, SubscriptionCostAllocationBasis, SubscriptionCostQuantityScope, NormalizedSubscriptionCostComponent, NormalizedSubscriptionCosting, SubscriptionCostAllocation, SubscriptionCostTierLine, SubscriptionCostEstimateInput, SubscriptionCostEstimateLine, SubscriptionCostEstimate, SubscriptionSharedCostPoolInput, SubscriptionProfitabilityInput, SubscriptionProfitability, SubscriptionBreakEvenInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics, SubscriptionAcquisitionInput, SubscriptionMetricsInput, SubscriptionMetricUndefinedReason, SubscriptionMetrics, SubscriptionPlanning, SubscriptionMonth, SubscriptionMonthlyForecast, SubscriptionSubscriberMovement, SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, MajikSubscriptionInit, MajikSubscriptionUpdate, CreateMajikSubscriptionInput, MajikSubscriptionJSON, SubscriptionId and SubscriptionAttributes.
@@ -158,6 +166,6 @@ Includes SubscriptionBillingTerms, SubscriptionBillingInterval, SubscriptionPric
 - MAJIK_SUBSCRIPTION_LIMITS: bounded collection and field limits.
 
 
-## Implemented phases 0–4
+## Implemented phases 0–5
 
-The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics and Phase 4 subscriber planning/retention APIs are implemented in source. Typecheck, tests, build, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).
+The Phase 0 domain foundation, Phase 1 modular pricing, Phase 2 entitlement evaluators, Phase 3 resource costing/unit economics, Phase 4 subscriber planning/retention APIs and Phase 5 protocol/interoperability hardening are implemented in source. Typecheck, tests, build, npm tarball/export verification, external consumer verification and independent review remain pending until executed; see [Checklist](CHECKLIST.md).

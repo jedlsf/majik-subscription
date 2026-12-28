@@ -14,9 +14,15 @@ The deprecated activeSubscribers forecast property remains accepted as an averag
 
 The npm package major version and wire schema version are independent.
 
+## Envelope validation
+
+The V1 parser requires the complete MajikSKU base envelope plus schemaVersion. It rejects unknown or missing top-level fields, unknown subscription metadata/settings fields, unsupported schema markers and mismatches between the root category/type/status projections and metadata/settings. Optional SKU metadata remains limited to sku and photos; custom application data belongs in metadata.attributes.
+
+The parser accepts either JSON text or a typed in-memory toJSON projection. Parsing a live projection preserves nested MajikMoney instances. Unsupported envelope properties are rejected rather than silently discarded.
+
 ## Money values
 
-Every live MajikMoney instance is projected to the canonical MajikMoney JSON DTO. Parsing rehydrates Money values using MajikMoney before plan validation.
+Every live MajikMoney instance is projected to the canonical MajikMoney JSON DTO: { __type: "MajikMoney", amount: string, currency: string }. The amount is the canonical integer minor-unit representation emitted by MajikMoney.toJSON(), and currency is the supported ISO 4217 code. Rehydration parses the DTO with MajikMoney and compares the result's toJSON projection with the input; non-canonical amount strings, numeric amounts, unsupported currencies and extra DTO properties are rejected. Parsing restores Money instances before plan validation.
 
 Pricing components must use the plan currency. Costing currency must match pricing currency when both are used in a financial projection. Resource cost definitions may include categories, fixed/per-subscriber/measured/tiered/shared-pool drivers, charge timing, treatment, attribution and intervals. Period-specific resource quantities and shared-pool allocations are estimate inputs, not serialized plan metadata.
 
@@ -34,4 +40,6 @@ Schema validation confirms only that the input satisfies this format and domain 
 
 ## Parsing and compatibility
 
-Use MajikSubscription.parseFromJSON(stringOrObject). Unknown schema versions and malformed envelopes are rejected. Legacy 1.x snapshots require an explicit migration transform.
+Use MajikSubscription.parseFromJSON(stringOrObject). Unknown schema versions, incomplete or contradictory envelopes, unknown envelope fields and malformed Money DTOs are rejected. The package contains protocol V1 compatibility fixtures and malformed-input tests. Legacy 1.x snapshots require an explicit migration transform.
+
+A catalogue plan snapshot is not a customer agreement. A separate agreement domain must preserve accepted quote output, selected add-ons, accepted entitlements, acceptance evidence and an immutable plan snapshot. See [Future Customer Agreements and Immutable Plan Snapshots](AGREEMENTS_AND_SNAPSHOTS.md).
