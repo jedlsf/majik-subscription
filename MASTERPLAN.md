@@ -79,6 +79,8 @@ majik-subscription/
 │   │   └── subscription-entitlements.test.ts
 │   ├── finance/
 │   │   └── subscription-finance.test.ts
+│   ├── planning/
+│   │   └── subscription-planning.test.ts
 │   └── pricing/
 │       └── subscription-pricing.test.ts
 ├── API_REFERENCE.md
@@ -110,8 +112,8 @@ majik-subscription/
 | src/core/pricing | Component normalization, tiering, add-ons and quote calculation |
 | src/core/entitlements | Feature, seat and usage policy normalization and deterministic evaluation |
 | src/core/costing | Resource category/rate normalization, recurring interval conversion, direct/shared allocation and auditable cost estimation |
-| src/core/planning | Monthly subscriber forecast normalization |
-| src/core/finance | Net MRR/ARR, resource profitability, cost-per-subscriber, break-even and monthly financial estimates |
+| src/core/planning | Bounded subscriber movement normalization, legacy average-only compatibility and derived churn/growth metrics |
+| src/core/finance | Net MRR/ARR, profitability, aggregate revenue churn/retention, ARPU, LTV and optional CAC efficiency |
 | src/core/validation | Subscription validation composed with MajikSKU |
 | src/core/serialization | Public facade for Money-aware serialization helpers |
 | src/core/utils | Bounded clone, serialization and rehydration |
@@ -150,9 +152,13 @@ majik-subscription/
 
 **Entitlements.** Entitlements describe feature flags, included/maximum seats, usage allowances, maxima and optional rollover. Pure evaluators return feature-access, seat-allocation and current-period usage decisions. Usage above the included allowance is reported separately from a configured hard maximum. Rollover is capped, consumed before the current-period base quota and never compounds prior carryover. The consuming application owns authorization, metering, period resolution, persistence and atomic enforcement; the SDK does not make stateful access decisions.
 
-**Costing.** Resource costs are itemized by category, explicit unit, interval, driver, quantity scope, attribution, charge timing and financial treatment. Fixed, per-subscriber, measured-unit, tiered and shared-pool drivers are supported. Direct and allocated costs, cost of service, operating expenses, fixed/variable, recurring and one-time totals are returned separately. Estimates require measured quantities and period-specific shared-pool inputs; undefined allocations remain explicit. **Planning.** The current forecast model remains the Phase 0–2 active/new/churned representation; unambiguous starting/average/ending subscriber and retention metrics remain Phase 4 work.
+**Costing.** Resource costs are itemized by category, explicit unit, interval, driver, quantity scope, attribution, charge timing and financial treatment. Fixed, per-subscriber, measured-unit, tiered and shared-pool drivers are supported. Direct and allocated costs, cost of service, operating expenses, fixed/variable, recurring and one-time totals are returned separately. Estimates require measured quantities and period-specific shared-pool inputs; undefined allocations remain explicit. **Planning.** Forecasts now distinguish starting, new, churned, average-active and derived ending subscriber counts. The deprecated activeSubscribers field remains an average-only compatibility alias; it cannot fabricate an opening balance or logo churn.
 
-**Finance.** MRR and ARR use net recurring revenue after scoped adjustments and before tax. Monthly projections expose recurring gross/contribution/operating profit and margin, cost per subscriber, break-even helpers and explicit one-time amounts. Phase 4 aggregate metrics—logo/revenue churn, GRR, NRR, ARPU and assumption-based LTV—remain planned. Outputs are estimates, not ledger entries.
+**Finance.** MRR and ARR use net recurring revenue after scoped adjustments and before tax. Monthly projections expose recurring gross/contribution/operating profit and margin, cost per subscriber, break-even helpers and explicit one-time amounts. Aggregate inputs calculate logo churn, gross/net revenue churn, GRR, NRR and ARPU. Simplified LTV uses ARPU, gross margin and monthly logo churn; optional CAC payback and LTV:CAC require explicit per-subscriber acquisition cost. Outputs are estimates, not ledger entries.
+
+## Phase 4 implementation boundary
+
+Phase 4 adds explicit subscriber movement semantics and a consolidated subscriber-economics layer. Ending balances are derived from opening + new - churned; average active subscribers are caller-supplied or approximated by the opening/closing arithmetic mean. The V1 activeSubscribers field remains a deprecated average-only alias. Aggregate MRR movements produce closing MRR, gross/net revenue churn, GRR and NRR, with new MRR excluded from retention ratios. ARPU and simplified LTV are derived only from available recurring assumptions; CAC payback and LTV:CAC require explicit per-subscriber CAC. The SDK still does not ingest events, perform cohort analysis or predict demand. Implementation status is separate from typecheck, test, build and consumer verification in CHECKLIST.md.
 
 ## Phase 0 and Phase 1 completion boundary
 
@@ -168,7 +174,7 @@ Phase 3 implements the detailed resource-costing model, explicit measured quanti
 
 ## Subscription economics design
 
-See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed cost dimensions, resource drivers, shared-cost allocation, quote-adjustment semantics, Phase 3 formulas and Phase 4 metrics design. Phase 3 implementation is complete; Phase 4 forecast/retention APIs remain future work.
+See [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md) for the detailed cost dimensions, resource drivers, shared-cost allocation, quote-adjustment semantics, Phase 3 formulas and Phase 4 metrics design. Phase 3 and Phase 4 implementation scopes are complete; verification remains tracked in CHECKLIST.md.
 
 ## Approaches considered
 

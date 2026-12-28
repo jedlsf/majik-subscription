@@ -1,15 +1,21 @@
 import { MajikMoney } from "@thezelijah/majik-money";
 import type {
   SubscriptionBreakEvenInput,
+  SubscriptionMetrics,
+  SubscriptionMetricsInput,
+  SubscriptionMetricUndefinedReason,
   SubscriptionMonthlyProjection,
   SubscriptionMonthlyProjectionInput,
   SubscriptionProfitability,
   SubscriptionProfitabilityInput,
+  SubscriptionRevenueMovementsInput,
+  SubscriptionRevenueRetentionMetrics,
 } from "../contracts/subscription-finance.js";
 import type {
   SubscriptionMonthlyForecast,
   SubscriptionPlanning,
 } from "../contracts/subscription-planning.js";
+import { calculateSubscriptionSubscriberMovement } from "../planning/subscription-planning.js";
 import type { SubscriptionCosting } from "../contracts/subscription-costing.js";
 import type { SubscriptionPricing } from "../contracts/subscription-pricing.js";
 import {
@@ -135,6 +141,262 @@ export function calculateSubscriptionBreakEvenSubscribers(
   return required;
 }
 
+/**
+ * Calculate aggregate revenue churn and retention from caller-supplied MRR movements.
+ * New MRR is included in closing MRR but excluded from GRR and NRR.
+ */
+export function calculateSubscriptionRevenueRetention(
+  input: SubscriptionRevenueMovementsInput,
+): SubscriptionRevenueRetentionMetrics {
+  const values = [
+    input.openingMRR,
+    input.newMRR,
+    input.expansionMRR,
+    input.contractionMRR,
+    input.churnedMRR,
+    input.reactivationMRR,
+  ];
+  if (!values.every((value) => value instanceof MajikMoney)) {
+    throw new TypeError("Every revenue movement must be a MajikMoney value.");
+  }
+  const currency = input.openingMRR.currency.code;
+  if (values.some((value) => value.currency.code !== currency)) {
+    throw new TypeError("All revenue movement currencies must match.");
+  }
+  if (values.some((value) => value.toMinorBigInt() < 0n)) {
+    throw new TypeError("Revenue movements must be non-negative.");
+  }
+
+  const grossLoss = input.churnedMRR.add(input.contractionMRR);
+  if (grossLoss.toMinorBigInt() > input.openingMRR.toMinorBigInt()) {
+    throw new RangeError(
+      "Churned and contracted MRR cannot exceed opening MRR.",
+    );
+  }
+  const closingMRR = input.openingMRR
+    .add(input.newMRR)
+    .add(input.expansionMRR)
+    .add(input.reactivationMRR)
+    .subtract(input.contractionMRR)
+    .subtract(input.churnedMRR);
+  const hasOpeningMRR = input.openingMRR.toMinorBigInt() > 0n;
+  const netLoss = grossLoss
+    .subtract(input.expansionMRR)
+    .subtract(input.reactivationMRR);
+  const retainedBeforeExpansion = input.openingMRR.subtract(grossLoss);
+  const retainedAfterExpansion = retainedBeforeExpansion
+    .add(input.expansionMRR)
+    .add(input.reactivationMRR);
+
+  return {
+    ...input,
+    currency,
+    closingMRR,
+    grossRevenueChurnRate: hasOpeningMRR
+      ? grossLoss.ratio(input.openingMRR)
+      : null,
+    netRevenueChurnRate: hasOpeningMRR
+      ? netLoss.ratio(input.openingMRR)
+      : null,
+    grossRevenueRetention: hasOpeningMRR
+      ? retainedBeforeExpansion.ratio(input.openingMRR)
+      : null,
+    netRevenueRetention: hasOpeningMRR
+      ? retainedAfterExpansion.ratio(input.openingMRR)
+      : null,
+  };
+}
+
+/**
+ * Consolidate subscriber movement, the monthly financial projection, aggregate
+ * retention inputs and optional acquisition economics into one transparent result.
+ */
+export function calculateSubscriptionMetrics(
+  period: string,
+  forecast: SubscriptionMonthlyForecast,
+  pricing: SubscriptionPricing | undefined,
+  costing: SubscriptionCosting,
+  input: SubscriptionMetricsInput = {},
+): SubscriptionMetrics {
+  const movement = calculateSubscriptionSubscriberMovement(forecast);
+  const monthlyProjection = calculateSubscriptionMonthlyProjection(
+    period,
+    forecast,
+    pricing,
+    costing,
+    input,
+  );
+  const currency = monthlyProjection.mrr.currency.code;
+  const undefinedMetrics: SubscriptionMetricUndefinedReason[] = [];
+  const revenueRetention = input.revenueMovements
+    ? calculateSubscriptionRevenueRetention(input.revenueMovements)
+    : null;
+  if (revenueRetention && revenueRetention.currency !== currency) {
+    throw new TypeError(
+      "Revenue movement currency must match the subscription projection currency.",
+    );
+  }
+  if (!revenueRetention) {
+    for (const metric of [
+      "grossRevenueChurnRate",
+      "netRevenueChurnRate",
+      "grossRevenueRetention",
+      "netRevenueRetention",
+    ]) {
+      undefinedMetrics.push({
+        metric,
+        reason: "No aggregate revenue movements were supplied.",
+      });
+    }
+  }
+
+  const arpu =
+    movement.averageActiveSubscribers > 0
+      ? monthlyProjection.mrr.multiply(
+          1 / movement.averageActiveSubscribers,
+        )
+      : null;
+  if (arpu === null) {
+    undefinedMetrics.push({
+      metric: "arpu",
+      reason: "Average active subscribers must be greater than zero.",
+    });
+  }
+
+  if (movement.logoChurnRate === null) {
+    undefinedMetrics.push({
+      metric: "logoChurnRate",
+      reason:
+        movement.startingSubscribers === null
+          ? "Starting subscribers were not supplied; the forecast uses an average-only legacy basis."
+          : "Logo churn is undefined when starting subscribers are zero.",
+    });
+  }
+
+  let estimatedLTV: MajikMoney | null = null;
+  if (arpu === null) {
+    undefinedMetrics.push({
+      metric: "estimatedLTV",
+      reason: "ARPU is unavailable.",
+    });
+  } else if (monthlyProjection.grossMargin === null) {
+    undefinedMetrics.push({
+      metric: "estimatedLTV",
+      reason: "Gross margin is unavailable because revenue is zero or costing is incomplete.",
+    });
+  } else if (monthlyProjection.grossMargin <= 0) {
+    undefinedMetrics.push({
+      metric: "estimatedLTV",
+      reason: "A positive gross margin is required for the simplified LTV estimate.",
+    });
+  } else if (movement.logoChurnRate === null) {
+    undefinedMetrics.push({
+      metric: "estimatedLTV",
+      reason: "A defined logo churn rate requires explicit starting subscribers.",
+    });
+  } else if (movement.logoChurnRate <= 0) {
+    undefinedMetrics.push({
+      metric: "estimatedLTV",
+      reason: "A positive monthly logo churn rate is required; zero churn implies an unbounded estimate.",
+    });
+  } else {
+    estimatedLTV = arpu.multiply(
+      monthlyProjection.grossMargin / movement.logoChurnRate,
+    );
+  }
+
+  const acquisition = input.acquisition;
+  const cac = acquisition?.customerAcquisitionCostPerSubscriber ?? null;
+  if (
+    cac !== null &&
+    (!(cac instanceof MajikMoney) ||
+      cac.currency.code !== currency ||
+      cac.toMinorBigInt() < 0n)
+  ) {
+    throw new TypeError(
+      "Customer acquisition cost must be non-negative MajikMoney in " +
+        currency +
+        ".",
+    );
+  }
+
+  let cacPaybackMonths: number | null = null;
+  if (cac === null) {
+    undefinedMetrics.push({
+      metric: "cacPaybackMonths",
+      reason: "No per-subscriber customer acquisition cost was supplied.",
+    });
+  } else if (cac.toMinorBigInt() === 0n) {
+    undefinedMetrics.push({
+      metric: "cacPaybackMonths",
+      reason: "Customer acquisition cost must be positive.",
+    });
+  } else if (
+    monthlyProjection.grossProfit === null ||
+    movement.averageActiveSubscribers <= 0
+  ) {
+    undefinedMetrics.push({
+      metric: "cacPaybackMonths",
+      reason: "Recurring gross profit per active subscriber is unavailable.",
+    });
+  } else {
+    const grossProfitPerSubscriber = monthlyProjection.grossProfit.multiply(
+      1 / movement.averageActiveSubscribers,
+    );
+    if (grossProfitPerSubscriber.toMinorBigInt() <= 0n) {
+      undefinedMetrics.push({
+        metric: "cacPaybackMonths",
+        reason: "Recurring gross profit per active subscriber must be positive.",
+      });
+    } else {
+      cacPaybackMonths = cac.ratio(grossProfitPerSubscriber);
+    }
+  }
+
+  let ltvToCac: number | null = null;
+  if (cac === null) {
+    undefinedMetrics.push({
+      metric: "ltvToCac",
+      reason: "No per-subscriber customer acquisition cost was supplied.",
+    });
+  } else if (cac.toMinorBigInt() === 0n) {
+    undefinedMetrics.push({
+      metric: "ltvToCac",
+      reason: "Customer acquisition cost must be positive.",
+    });
+  } else if (estimatedLTV === null) {
+    undefinedMetrics.push({
+      metric: "ltvToCac",
+      reason: "Estimated LTV is unavailable.",
+    });
+  } else {
+    ltvToCac = estimatedLTV.ratio(cac);
+  }
+
+  return {
+    kind: "estimate",
+    period,
+    subscriberMovement: movement,
+    monthlyProjection,
+    revenueRetention,
+    arpu,
+    estimatedLTV,
+    customerAcquisitionCostPerSubscriber: cac,
+    cacPaybackMonths,
+    ltvToCac,
+    undefinedMetrics,
+    assumptions: {
+      ltvFormula: "ARPU × gross margin ÷ monthly logo churn rate",
+      subscriberBasis: movement.basis,
+      averageActiveSubscribersBasis:
+        movement.averageActiveSubscribersBasis,
+      ...(movement.expectedChurnRate === undefined
+        ? {}
+        : { expectedChurnRate: movement.expectedChurnRate }),
+    },
+  };
+}
+
 /** Derive one monthly revenue and profitability scenario from explicit assumptions. */
 export function calculateSubscriptionMonthlyProjection(
   period: string,
@@ -153,9 +415,10 @@ export function calculateSubscriptionMonthlyProjection(
         addOns: input.addOnsPerSubscriber,
       })
     : undefined;
-  const active = forecast.activeSubscribers;
-  const acquired = forecast.newSubscribers ?? 0;
-  const churned = forecast.churnedSubscribers ?? 0;
+  const movement = calculateSubscriptionSubscriberMovement(forecast);
+  const active = movement.averageActiveSubscribers;
+  const acquired = movement.newSubscribers;
+  const churned = movement.churnedSubscribers;
   const mrrPerSubscriber = quote
     ? toMonthlyRecurringRevenue(quote.netRecurringTotal, quote.interval)
     : zero;
@@ -214,8 +477,12 @@ export function calculateSubscriptionMonthlyProjection(
     kind: "estimate",
     month: period,
     activeSubscribers: active,
+    startingSubscribers: movement.startingSubscribers,
     newSubscribers: acquired,
     churnedSubscribers: churned,
+    averageActiveSubscribers: active,
+    endingSubscribers: movement.endingSubscribers,
+    subscriberBasis: movement.basis,
     mrrPerSubscriber,
     mrr,
     arr: mrr.multiply(12),

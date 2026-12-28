@@ -139,15 +139,15 @@ One-time revenue and one-time delivery costs are available in a separate first-p
 
 ### 5.1 Unambiguous subscriber forecasts
 
-The existing activeSubscribers forecast field does not say whether it means opening, closing or average subscribers. The next schema should replace that ambiguity with:
+Phase 4 implements explicit movement fields while preserving the V1 activeSubscribers field as a deprecated compatibility alias for averageActiveSubscribers. New forecasts should use:
 
 - startingSubscribers: active subscribers at the start of the period.
 - newSubscribers: subscribers acquired during the period.
-- churnedSubscribers: subscribers lost during the period, supplied directly or derived from an expected churn assumption using an explicit rounding rule.
-- averageActiveSubscribers: optional caller-supplied average for usage/cost calculations; otherwise derive a documented average from opening and closing counts.
+- churnedSubscribers: subscribers lost during the period, supplied directly or derived from expectedChurnRate only when startingSubscribers is present and no observed churn count is supplied. The derived count uses Math.round(startingSubscribers × expectedChurnRate).
+- averageActiveSubscribers: optional caller-supplied average for usage/cost calculations; otherwise derive the arithmetic mean of opening and ending counts as a simple even-movement approximation.
 - endingSubscribers: derived as starting + new - churned; reject a negative result.
 
-The effective logo churn rate is churned subscribers / starting subscribers. Expected churn is an assumption; observed churn is a count supplied by the caller. The API labels the result basis instead of presenting a forecast as actual churn.
+The effective logo churn rate is churned subscribers / starting subscribers. Expected churn is an assumption; an explicitly supplied churn count takes precedence and remains the observed/forecast count used in the rate. A zero or missing starting balance produces a null logo-churn rate. The calculation result labels explicit-movement versus average-only basis and explains how its average-active value was obtained. The deprecated activeSubscribers property remains accepted as an average-only alias so existing V1 projections continue to work; it cannot produce an ending balance or logo-churn rate without startingSubscribers.
 
 ### 5.2 Aggregate revenue movements
 
@@ -160,7 +160,7 @@ For retention metrics, accept caller-supplied aggregate MRR movement inputs for 
 - churned MRR;
 - reactivation MRR.
 
-All movement amounts are non-negative MajikMoney values in one currency. The SDK calculates closing MRR from those movements and validates that reductions do not exceed the opening amount where required.
+All six movement amounts are required non-negative MajikMoney values in one currency. The SDK calculates closing MRR as opening + new + expansion + reactivation - contraction - churn. Churned plus contracted MRR may not exceed opening MRR. A zero opening base yields null churn/retention rates; the new-MRR movement is included in closing MRR but deliberately excluded from GRR and NRR.
 
 - **Gross revenue churn rate:** (churned MRR + contraction MRR) / opening MRR.
 - **Net revenue churn rate:** (churned MRR + contraction MRR - expansion MRR - reactivation MRR) / opening MRR. It may be negative when expansion exceeds losses.
@@ -185,12 +185,13 @@ Keep the existing quick methods and make them delegate to one deterministic calc
 | getOperatingProfit(input) / getOperatingMargin(input) | Gross profitability after supplied OpEx |
 | getBreakEvenSubscribers(input) | Subscriber count needed to cover fixed delivery costs |
 | getMonthlyProjection(month, input) | MRR, ARR, revenue, cost breakdown and margin scenario |
-| getLogoChurnRate(period) | Subscriber churn rate from forecast/aggregate inputs |
-| getRevenueChurnRate(input) | MRR churn after contraction/expansion movements |
+| getSubscriberMovement(period) / getLogoChurnRate(period) | Opening/new/churned/average/ending counts and logo churn |
+| getRevenueRetention(input) / getRevenueChurnRates(input) | Closing MRR, gross/net revenue churn and GRR/NRR |
 | getGrossRevenueRetention(input) / getNetRevenueRetention(input) | GRR and NRR |
-| getARPU(input) | Net MRR divided by average active subscribers |
-| getEstimatedLTV(input) | Simplified LTV estimate under explicit churn and margin assumptions |
-| getSubscriptionMetrics(input) | One structured result containing relevant metrics and their calculation basis |
+| getARPU(period, input) | Net MRR divided by average active subscribers |
+| getEstimatedLTV(period, input) | Simplified LTV estimate under explicit churn and margin assumptions |
+| getCACPaybackMonths(period, input) / getLTVToCAC(period, input) | Optional acquisition-efficiency metrics from per-subscriber CAC |
+| getSubscriptionMetrics(period, input) | One structured result containing movement, projection, retention, ARPU, LTV, CAC metrics and undefined reasons |
 
 Individual convenience methods are thin wrappers over quote, costing, planning and finance functions. Do not create independent implementations of the same formula.
 
@@ -199,7 +200,7 @@ When the caller supplies acquisition assumptions, optional metrics may include:
 - **CAC payback months:** acquisition cost per acquired subscriber / monthly gross profit per subscriber.
 - **LTV:CAC:** estimated lifetime value / customer acquisition cost.
 
-These return null when required assumptions are absent or denominators are non-positive. They are never inferred from subscription price alone.
+CAC is supplied as customerAcquisitionCostPerSubscriber in the plan currency; it is not inferred from aggregate revenue or price. CAC payback divides per-subscriber CAC by monthly gross profit per average active subscriber. LTV:CAC divides estimated LTV by CAC. Both return null when their required inputs are absent or denominators are non-positive, and the consolidated result includes an undefinedMetrics reason for each unavailable value.
 
 ### 6.1 LTV and break-even assumptions
 
@@ -247,12 +248,15 @@ Resolve the ambiguous forecast shape and pricing-adjustment semantics before pub
 - [x] All monetary calculations use MajikMoney and reject cross-currency inputs.
 - [x] Tests cover measured quantities, recurring intervals, one-time lines, mixed recurring/one-time adjustments, shared-pool allocation, tier boundaries and currency mismatch.
 
-### Phase 4 — planned
+### Phase 4 — implemented
 
-- [ ] Logo churn is derived from opening subscribers and churned counts with a documented denominator.
-- [ ] GRR, NRR, revenue churn, ARPU and simplified LTV calculations match the formulas above.
-- [ ] The package exposes a consolidated subscriber metrics result in addition to focused helper methods.
-- [ ] Tests cover subscriber movement, churn, retention and all aggregate metric formulas.
+- [x] Forecasts distinguish starting, new, churned, average-active and derived ending subscriber counts; the legacy activeSubscribers alias remains compatible.
+- [x] Logo churn and subscriber growth use explicit opening-balance denominators and return null for undefined bases.
+- [x] Aggregate MRR movements calculate closing MRR, gross/net revenue churn, GRR and NRR using MajikMoney and the formulas above.
+- [x] ARPU and simplified LTV use net recurring MRR, recurring gross margin and monthly logo churn.
+- [x] Optional CAC payback and LTV:CAC require an explicit per-subscriber acquisition cost.
+- [x] A consolidated subscription metrics result includes calculation basis and undefined-metric explanations.
+- [x] Tests cover movement normalization, legacy compatibility, churn, retention and aggregate metrics.
 
 ## 10. Scope that remains outside MajikSubscription
 

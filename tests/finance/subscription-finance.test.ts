@@ -135,4 +135,159 @@ describe("subscription plan financial modelling", () => {
     })).toBe(0);
   });
 
+
+  it("calculates aggregate MRR churn, retention and closing MRR", () => {
+    const plan = createMajikSubscription({
+      id: "retention-plan",
+      name: "Retention",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{ id: "base", name: "Base", kind: "fixed", amount: php(100) }],
+      },
+    });
+    const metrics = plan.getRevenueRetention({
+      openingMRR: php(1000),
+      newMRR: php(200),
+      expansionMRR: php(100),
+      contractionMRR: php(50),
+      churnedMRR: php(100),
+      reactivationMRR: php(50),
+    });
+    expect(metrics.closingMRR.toMajor()).toBe(1200);
+    expect(metrics.grossRevenueChurnRate).toBe(0.15);
+    expect(metrics.netRevenueChurnRate).toBe(0);
+    expect(metrics.grossRevenueRetention).toBe(0.85);
+    expect(metrics.netRevenueRetention).toBe(1);
+    expect(plan.getGrossRevenueRetention({
+      openingMRR: php(1000), newMRR: php(200), expansionMRR: php(100),
+      contractionMRR: php(50), churnedMRR: php(100), reactivationMRR: php(50),
+    })).toBe(0.85);
+    expect(plan.getNetRevenueRetention({
+      openingMRR: php(1000), newMRR: php(200), expansionMRR: php(100),
+      contractionMRR: php(50), churnedMRR: php(100), reactivationMRR: php(50),
+    })).toBe(1);
+  });
+
+  it("returns undefined retention rates for a zero opening MRR base", () => {
+    const plan = createMajikSubscription({
+      id: "zero-opening", name: "Zero opening", category: "SaaS",
+    });
+    const result = plan.getRevenueRetention({
+      openingMRR: php(0), newMRR: php(100), expansionMRR: php(0),
+      contractionMRR: php(0), churnedMRR: php(0), reactivationMRR: php(0),
+    });
+    expect(result.closingMRR.toMajor()).toBe(100);
+    expect(result.grossRevenueChurnRate).toBeNull();
+    expect(result.netRevenueChurnRate).toBeNull();
+    expect(result.grossRevenueRetention).toBeNull();
+    expect(result.netRevenueRetention).toBeNull();
+  });
+
+  it("rejects revenue movements that exceed the opening balance or mix currencies", () => {
+    const plan = createMajikSubscription({
+      id: "invalid-movement", name: "Invalid movement", category: "SaaS",
+    });
+    expect(() => plan.getRevenueRetention({
+      openingMRR: php(100), newMRR: php(0), expansionMRR: php(0),
+      contractionMRR: php(60), churnedMRR: php(50), reactivationMRR: php(0),
+    })).toThrow(/cannot exceed opening MRR/i);
+    expect(() => plan.getRevenueRetention({
+      openingMRR: php(100), newMRR: MajikMoney.fromMajor(1, "USD"),
+      expansionMRR: php(0), contractionMRR: php(0),
+      churnedMRR: php(0), reactivationMRR: php(0),
+    })).toThrow(/currencies must match/i);
+  });
+
+  it("consolidates subscriber movements, ARPU, LTV and acquisition efficiency", () => {
+    const plan = createMajikSubscription({
+      id: "metrics-plan",
+      name: "Metrics",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{ id: "base", name: "Base", kind: "fixed", amount: php(100) }],
+      },
+      costing: { currency: "PHP", components: [] },
+      planning: {
+        forecasts: [{
+          month: "2027-04",
+          startingSubscribers: 100,
+          newSubscribers: 20,
+          churnedSubscribers: 10,
+        }],
+      },
+    });
+    const result = plan.getSubscriptionMetrics("2027-04", {
+      acquisition: { customerAcquisitionCostPerSubscriber: php(300) },
+      revenueMovements: {
+        openingMRR: php(9000),
+        newMRR: php(2000),
+        expansionMRR: php(500),
+        contractionMRR: php(100),
+        churnedMRR: php(900),
+        reactivationMRR: php(100),
+      },
+    });
+    expect(result.subscriberMovement.startingSubscribers).toBe(100);
+    expect(result.subscriberMovement.endingSubscribers).toBe(110);
+    expect(result.subscriberMovement.averageActiveSubscribers).toBe(105);
+    expect(result.subscriberMovement.logoChurnRate).toBe(0.1);
+    expect(result.monthlyProjection.mrr.toMajor()).toBe(10500);
+    expect(result.arpu?.toMajor()).toBe(100);
+    expect(result.estimatedLTV?.toMajor()).toBe(1000);
+    expect(result.customerAcquisitionCostPerSubscriber?.toMajor()).toBe(300);
+    expect(result.cacPaybackMonths).toBe(3);
+    expect(result.ltvToCac).toBeCloseTo(1000 / 300);
+    expect(result.revenueRetention?.grossRevenueChurnRate).toBeCloseTo(1000 / 9000);
+    expect(result.revenueRetention?.netRevenueRetention).toBeCloseTo(0.9555555555555556);
+    expect(result.undefinedMetrics.map((entry) => entry.metric)).not.toContain("arpu");
+    expect(plan.getSubscriberMovement("2027-04").endingSubscribers).toBe(110);
+    expect(plan.getLogoChurnRate("2027-04")).toBe(0.1);
+    expect(plan.getARPU("2027-04")?.toMajor()).toBe(100);
+    expect(
+      plan.getEstimatedLTV("2027-04")?.toMajor(),
+    ).toBe(1000);
+    expect(
+      plan.getCACPaybackMonths("2027-04", {
+        acquisition: { customerAcquisitionCostPerSubscriber: php(300) },
+      }),
+    ).toBe(3);
+    expect(
+      plan.getLTVToCAC("2027-04", {
+        acquisition: { customerAcquisitionCostPerSubscriber: php(300) },
+      }),
+    ).toBeCloseTo(1000 / 300);
+  });
+
+  it("preserves legacy activeSubscribers projections while leaving churn undefined", () => {
+    const plan = createMajikSubscription({
+      id: "legacy-forecast",
+      name: "Legacy",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{ id: "base", name: "Base", kind: "fixed", amount: php(50) }],
+      },
+      planning: {
+        forecasts: [{
+          month: "2027-05",
+          activeSubscribers: 10,
+          newSubscribers: 2,
+          churnedSubscribers: 1,
+        }],
+      },
+    });
+    const result = plan.getSubscriptionMetrics("2027-05");
+    expect(result.monthlyProjection.mrr.toMajor()).toBe(500);
+    expect(result.subscriberMovement.averageActiveSubscribers).toBe(10);
+    expect(result.subscriberMovement.basis).toBe("average-only");
+    expect(result.subscriberMovement.logoChurnRate).toBeNull();
+    expect(result.estimatedLTV).toBeNull();
+    expect(result.undefinedMetrics.some((entry) => entry.metric === "logoChurnRate")).toBe(true);
+  });
+
 });

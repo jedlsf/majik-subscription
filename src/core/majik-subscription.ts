@@ -9,7 +9,7 @@ import type { SubscriptionPricing, SubscriptionPriceQuote, SubscriptionPriceQuot
 import type { SubscriptionCosting, SubscriptionCostEstimate, SubscriptionCostEstimateInput } from "./contracts/subscription-costing.js";
 import type { SubscriptionEntitlements, SubscriptionFeatureAccessEvaluation, SubscriptionSeatAllocationEvaluation, SubscriptionUsageAllowanceEvaluation, SubscriptionUsageEvaluationInput } from "./contracts/subscription-entitlements.js";
 import type { SubscriptionPlanning } from "./contracts/subscription-planning.js";
-import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, SubscriptionBreakEvenInput } from "./contracts/subscription-finance.js";
+import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput, SubscriptionBreakEvenInput, SubscriptionMetrics, SubscriptionMetricsInput, SubscriptionRevenueMovementsInput, SubscriptionRevenueRetentionMetrics } from "./contracts/subscription-finance.js";
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
 import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
@@ -17,8 +17,8 @@ import { cloneSubscriptionData, mergeSubscriptionData, serializeSubscriptionData
 import { normalizeSubscriptionPricing, quoteSubscriptionPricing, toMonthlyRecurringRevenue } from "./pricing/subscription-pricing.js";
 import { normalizeSubscriptionEntitlements, evaluateSubscriptionFeatureAccess, evaluateSubscriptionSeatAllocation, evaluateSubscriptionUsageAllowance } from "./entitlements/subscription-entitlements.js";
 import { normalizeSubscriptionCosting, estimateSubscriptionCosting, calculateSubscriptionCostPerSubscriber } from "./costing/subscription-costing.js";
-import { normalizeSubscriptionPlanning } from "./planning/subscription-planning.js";
-import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection, calculateSubscriptionBreakEvenSubscribers } from "./finance/subscription-finance.js";
+import { normalizeSubscriptionPlanning, calculateSubscriptionSubscriberMovement } from "./planning/subscription-planning.js";
+import { getSubscriptionForecast, calculateSubscriptionMonthlyProjection, calculateSubscriptionBreakEvenSubscribers, calculateSubscriptionRevenueRetention, calculateSubscriptionMetrics } from "./finance/subscription-finance.js";
 import { validateSubscription } from "./validation/subscription-validation.js";
 
 function ownData(record:object,key:string):unknown {
@@ -231,6 +231,103 @@ export class MajikSubscription<
   /** Calculate break-even active subscribers from explicit monthly unit-economics assumptions. */
   getBreakEvenSubscribers(input:SubscriptionBreakEvenInput):number|null {
     this.assertValid();return calculateSubscriptionBreakEvenSubscribers(input);
+  }
+
+  /** Return explicit opening, acquired, churned, average and ending counts for a forecast month. */
+  getSubscriberMovement(period: string) {
+    this.assertValid();
+    return calculateSubscriptionSubscriberMovement(
+      getSubscriptionForecast(this.metadata.planning, period),
+    );
+  }
+
+  /** Return logo churn as churned subscribers divided by starting subscribers; null for an undefined base. */
+  getLogoChurnRate(period: string): number | null {
+    return this.getSubscriberMovement(period).logoChurnRate;
+  }
+
+  /** Calculate aggregate gross/net revenue churn and retention from caller-supplied MRR movements. */
+  getRevenueRetention(
+    input: SubscriptionRevenueMovementsInput,
+  ): SubscriptionRevenueRetentionMetrics {
+    this.assertValid();
+    return calculateSubscriptionRevenueRetention(input);
+  }
+
+  /** Return gross and net revenue churn rates from aggregate MRR movements. */
+  getRevenueChurnRates(
+    input: SubscriptionRevenueMovementsInput,
+  ): {
+    readonly grossRevenueChurnRate: number | null;
+    readonly netRevenueChurnRate: number | null;
+  } {
+    const metrics = this.getRevenueRetention(input);
+    return {
+      grossRevenueChurnRate: metrics.grossRevenueChurnRate,
+      netRevenueChurnRate: metrics.netRevenueChurnRate,
+    };
+  }
+
+  /** Return gross revenue retention from aggregate MRR movements. */
+  getGrossRevenueRetention(
+    input: SubscriptionRevenueMovementsInput,
+  ): number | null {
+    return this.getRevenueRetention(input).grossRevenueRetention;
+  }
+
+  /** Return net revenue retention from aggregate MRR movements. */
+  getNetRevenueRetention(
+    input: SubscriptionRevenueMovementsInput,
+  ): number | null {
+    return this.getRevenueRetention(input).netRevenueRetention;
+  }
+
+  /** Return net monthly recurring revenue per average active subscriber. */
+  getARPU(
+    period: string,
+    input: SubscriptionMetricsInput = {},
+  ): MajikMoney | null {
+    return this.getSubscriptionMetrics(period, input).arpu;
+  }
+
+  /** Return the simplified steady-state LTV estimate, or null when assumptions are insufficient. */
+  getEstimatedLTV(
+    period: string,
+    input: SubscriptionMetricsInput = {},
+  ): MajikMoney | null {
+    return this.getSubscriptionMetrics(period, input).estimatedLTV;
+  }
+
+  /** Return CAC payback in months when CAC and positive recurring gross profit per subscriber are supplied. */
+  getCACPaybackMonths(
+    period: string,
+    input: SubscriptionMetricsInput = {},
+  ): number | null {
+    return this.getSubscriptionMetrics(period, input).cacPaybackMonths;
+  }
+
+  /** Return estimated LTV divided by positive per-subscriber CAC. */
+  getLTVToCAC(
+    period: string,
+    input: SubscriptionMetricsInput = {},
+  ): number | null {
+    return this.getSubscriptionMetrics(period, input).ltvToCac;
+  }
+
+  /** Consolidate forecast, finance, retention and optional acquisition metrics for one period. */
+  getSubscriptionMetrics(
+    period: string,
+    input: SubscriptionMetricsInput = {},
+  ): SubscriptionMetrics {
+    this.assertValid();
+    const forecast = getSubscriptionForecast(this.metadata.planning, period);
+    return calculateSubscriptionMetrics(
+      period,
+      forecast,
+      this.metadata.pricing,
+      this.metadata.costing,
+      input,
+    );
   }
 
   /** Return the shared MajikSKU JSON projection with subscription-typed metadata. */

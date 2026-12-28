@@ -91,9 +91,9 @@ console.log("MRR:", professional.getMRR({ quantities: { seats: 8 } }).format());
 console.log("ARR:", professional.getARR({ quantities: { seats: 8 } }).format());
 ```
 
-## Implemented phases 0–3
+## Implemented phases 0–4
 
-The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies and resource-level unit economics. Costing models itemize resource categories, explicit quantities and intervals, direct and shared costs, cost-of-service and operating expenses, with separate recurring and one-time totals. Monthly estimates require measured quantities, use net recurring price adjustments for MRR and profitability, and report incomplete shared allocations instead of inventing a zero cost. Phase 4 subscriber retention and aggregate metrics remain planned. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
+The current implementation provides the MajikSKU-derived subscription-plan domain, modular pricing, entitlement policies, resource-level unit economics and subscriber retention metrics. Subscriber forecasts distinguish opening, acquired, churned, average-active and derived ending counts. Aggregate MRR movements produce revenue churn, GRR and NRR; consolidated metrics derive ARPU and assumption-based LTV, with optional CAC payback and LTV:CAC when acquisition inputs are supplied. See the [Entitlements Guide](docs/ENTITLEMENTS.md), [Costing Guide](docs/COSTING.md), [Subscription Economics](docs/SUBSCRIPTION_ECONOMICS.md), [API Reference](API_REFERENCE.md) and [Roadmap](ROADMAP.md).
 
 ## Capabilities
 
@@ -106,8 +106,8 @@ The current implementation provides the MajikSKU-derived subscription-plan domai
 | Adjustments | Fixed and percentage discounts/surcharges scoped to recurring, one-time or all quote amounts; explicit tax amounts |
 | Entitlements | Feature flags, seats, usage allowances, maximums and rollover |
 | Costing | Resource categories, fixed/per-subscriber/measured/tiered rates, intervals, direct/shared allocation and cost classification |
-| Planning | Caller-supplied monthly active/new/churned subscriber assumptions |
-| Finance | Net MRR/ARR, recurring gross/contribution/operating profitability, one-time revenue/costs, break-even and monthly projections |
+| Planning | Explicit starting/new/churned/average-active subscriber movements, derived ending counts and monthly churn |
+| Finance | Net MRR/ARR, profitability, logo/revenue churn, GRR/NRR, ARPU, estimated LTV, optional CAC efficiency and monthly projections |
 
 #
 ## Entitlement decisions
@@ -196,10 +196,9 @@ professional.setPlanning({
   forecasts: [
     {
       month: "2027-01",
-      activeSubscribers: 250,
+      startingSubscribers: 250,
       newSubscribers: 30,
-      churnedSubscribers: 8,
-      expectedChurnRate: 0.03
+      churnedSubscribers: 8
     }
   ]
 });
@@ -210,7 +209,30 @@ const january = professional.getMonthlyProjection("2027-01", {
 console.log(
   january.mrr.format(),
   january.costOfService.format(),
-  january.grossMargin
+  january.grossMargin,
+  january.endingSubscribers
+);
+
+const metrics = professional.getSubscriptionMetrics("2027-01", {
+  revenueMovements: {
+    openingMRR: php(20000),
+    newMRR: php(2500),
+    expansionMRR: php(500),
+    contractionMRR: php(250),
+    churnedMRR: php(1000),
+    reactivationMRR: php(0)
+  },
+  acquisition: {
+    customerAcquisitionCostPerSubscriber: php(900)
+  }
+});
+
+console.log(
+  metrics.revenueRetention?.netRevenueRetention,
+  metrics.arpu?.format(),
+  metrics.estimatedLTV?.format(),
+  metrics.cacPaybackMonths,
+  metrics.ltvToCac
 );
 ```
 
