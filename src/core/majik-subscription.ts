@@ -163,7 +163,35 @@ export class MajikSubscription<
     if(typeof nextName!=="string"||!nextName.trim()||nextName.length>200)throw new TypeError("name must be a non-empty string within 200 characters.");
     const nextSlug=Object.prototype.hasOwnProperty.call(patch,"slug")?patch.slug:Object.prototype.hasOwnProperty.call(patch,"name")?nextName.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"-").replace(/^-|-$/g,""):this.slug;
     if(typeof nextSlug!=="string"||!nextSlug.trim()||nextSlug.length>200)throw new TypeError("slug must be a non-empty string within 200 characters.");
-    const metadata=normalizeMetadata(Object.prototype.hasOwnProperty.call(patch,"metadata")?mergeSubscriptionData(this.metadata,patch.metadata,"metadata"):this.metadata);
+    const hasMetadataPatch = Object.prototype.hasOwnProperty.call(patch, "metadata");
+    let metadataCandidate = hasMetadataPatch
+      ? mergeSubscriptionData(this.metadata, patch.metadata, "metadata")
+      : this.metadata;
+    if (
+      hasMetadataPatch &&
+      patch.metadata !== null &&
+      typeof patch.metadata === "object" &&
+      !Array.isArray(patch.metadata) &&
+      Object.prototype.hasOwnProperty.call(patch.metadata, "billing")
+    ) {
+      const metadataPatch = patch.metadata as Record<string, unknown>;
+      const billingPatch = readSubscriptionOwnDataProperties(
+        metadataPatch.billing,
+        "subscription update metadata.billing",
+        ["interval", "trialDays", "cancellationNoticeDays", "proration", "autoRenewByDefault"],
+      );
+      const mergedBilling = mergeSubscriptionData(
+        this.metadata.billing,
+        billingPatch,
+        "metadata.billing",
+      );
+      metadataCandidate = mergeSubscriptionData(
+        metadataCandidate,
+        { billing: mergedBilling },
+        "metadata",
+      );
+    }
+    const metadata=normalizeMetadata(metadataCandidate);
     const settings=Object.prototype.hasOwnProperty.call(patch,"settings")?mergeSubscriptionData(this.settings,patch.settings,"settings"):this.settings;
     const previous={name:this.name,slug:this.slug,metadata:this.metadata,settings:this.settings};
     this.name=nextName.trim();this.slug=nextSlug.trim();this.metadata=metadata;this.settings=settings;
@@ -484,8 +512,8 @@ export class MajikSubscription<
         settings:this.settings
       }
     );
-    const serialized = serializeSubscriptionData(envelope);
-    return Object.freeze(serialized) as MajikSubscriptionJSON<TType,TId,TAttributes>;
+    const detached = cloneSubscriptionData(envelope, "subscription JSON");
+    return Object.freeze(detached) as unknown as MajikSubscriptionJSON<TType,TId,TAttributes>;
   }
 
   /** Parse a version 1 envelope and restore MajikMoney instances before validation. */

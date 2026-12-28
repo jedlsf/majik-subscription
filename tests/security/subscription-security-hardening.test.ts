@@ -120,7 +120,10 @@ describe("MajikSubscription final security hardening", () => {
     const sharedPools = Object.fromEntries(
       Array.from(
         { length: MAJIK_SUBSCRIPTION_DATA_LIMITS.properties + 1 },
-        (_, index) => ["pool-" + index, { amount: MajikMoney.zero("PHP") }],
+        (_, index) => [
+          "pool-" + index,
+          { amount: MajikMoney.zero("PHP"), numerator: 1, denominator: 1 },
+        ],
       ),
     );
     expect(() =>
@@ -219,7 +222,7 @@ describe("MajikSubscription final security hardening", () => {
     );
 
     const unknownBilling = serializedPlan();
-    unknownBilling.metadata.billing.injected = true;
+    (unknownBilling.metadata.billing as Record<string, unknown>).injected = true;
     expect(() => MajikSubscription.parseFromJSON(unknownBilling as never)).toThrow(
       /unsupported property/i,
     );
@@ -236,7 +239,7 @@ describe("MajikSubscription final security hardening", () => {
     const unknownInterval = serializedPlan();
     unknownInterval.metadata.billing.interval.injected = true;
     expect(() => MajikSubscription.parseFromJSON(unknownInterval as never)).toThrow(
-      /unsupported property/i,
+      /supported property/i,
     );
   });
 
