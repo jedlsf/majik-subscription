@@ -174,31 +174,37 @@ export class MajikSubscription<
   /** Combine common MajikSKU validation with subscription-owned domain checks. */
   override validateSelf():MajikSKUValidationResult {
     const liveMetadata = this.metadata;
+    const liveSettings = this.settings;
     let safeMetadata: SubscriptionMetadata<TType,TAttributes> | undefined;
     let safeSettings: SubscriptionSettings | undefined;
     let base: MajikSKUValidationResult;
 
     try {
+      for (const key of ["id", "name", "slug", "timestamp", "last_update", "__type"]) {
+        requireSubscriptionOwnDataProperty(this, key, "subscription " + key);
+      }
       safeMetadata = cloneSubscriptionData(
         liveMetadata,
         "subscription validation metadata",
       );
       safeSettings = cloneSubscriptionData(
-        this.settings,
+        liveSettings,
         "subscription validation settings",
       );
       this.metadata = serializeSubscriptionData(
         safeMetadata,
       ) as unknown as SubscriptionMetadata<TType,TAttributes>;
+      this.settings = safeSettings;
       base = super.validateSelf();
     } catch {
       base = new MajikSKUValidationResult([{
         code: "majik-subscription.metadata.invalid",
         field: "metadata",
-        message: "Metadata contains an unsafe or unsupported data graph.",
+        message: "Subscription identity, metadata or settings contain an unsafe or unsupported data graph.",
       }]);
     } finally {
       this.metadata = liveMetadata;
+      this.settings = liveSettings;
     }
 
     if (safeMetadata === undefined || safeSettings === undefined) {

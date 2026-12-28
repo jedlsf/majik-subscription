@@ -307,6 +307,19 @@ describe("MajikSubscription final security hardening", () => {
 
     expect(() => plan.toJSON()).toThrow();
     expect(getterCalls).toBe(0);
+
+    const identityPlan = makePlan();
+    let identityGetterCalls = 0;
+    Object.defineProperty(identityPlan, "name", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        identityGetterCalls += 1;
+        return "forged name";
+      },
+    });
+    expect(() => identityPlan.toJSON()).toThrow();
+    expect(identityGetterCalls).toBe(0);
   });
 
   it("rejects unexpected factory billing and direct-constructor system properties", () => {
