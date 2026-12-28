@@ -16,7 +16,13 @@ describe("MajikSubscription", () => {
   it("rejects a conflicting billing interval update and rolls back", () => {
     const plan=createMajikSubscription({id:"monthly",name:"Monthly",category:"SaaS",pricing:{currency:"PHP",interval:{unit:"month",count:1},components:[]}});
     const before=plan.metadata;
-    expect(()=>plan.update({metadata:{billing:{interval:{unit:"year",count:1}}} as never)).toThrow(/match billing/i);
+    expect(() =>
+      plan.update({
+        metadata: {
+          billing: { interval: { unit: "year", count: 1 } }
+        }
+      } as never)
+    ).toThrow(/match billing/i);
     expect(plan.metadata).toBe(before);
   });
   it("preserves caller-supplied identifiers and supplies complete plan defaults", () => {

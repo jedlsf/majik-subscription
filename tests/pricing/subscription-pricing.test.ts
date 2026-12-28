@@ -177,6 +177,25 @@ describe("subscription pricing", () => {
     }, {}, { compute: () => usd(5) })).toThrow(/pricing currency/i);
   });
 
+  it("treats explicitly undefined optional quote fields as omitted", () => {
+    const pricing: SubscriptionPricing = {
+      currency: "PHP",
+      interval: { unit: "month", count: 1 },
+      components: [{ id: "base", name: "Base", kind: "fixed", amount: php(100) }],
+      addOns: [{
+        id: "extra",
+        name: "Extra",
+        components: [{ id: "extra-base", name: "Extra", kind: "fixed", amount: php(25) }]
+      }]
+    };
+    const quote = quoteSubscriptionPricing(pricing, {
+      quantities: undefined,
+      addOns: [{ id: "extra", quantity: 1, quantities: undefined }],
+      taxes: undefined
+    } as never);
+    expect(quote.total.toMajor()).toBe(125);
+  });
+
   it("does not execute accessors on quote input", () => {
     let calls = 0;
     const input = { quantities: {} };

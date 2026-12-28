@@ -26,6 +26,7 @@
 - [x] Explicit caller-supplied tax amounts.
 - [x] Serializable extension descriptors with quote-time callbacks.
 - [x] Quote input graphs are cloned without invoking accessors.
+- [x] Explicitly undefined optional quote fields are treated as omitted, including optional add-on quantity maps.
 - [x] Quantity keys must reference configured components and remain within bounds.
 - [x] Add-on selections validate known IDs, unique selections, integer quantities and maximums.
 - [x] Required add-ons can be selected at quote time without requiring default quantities.

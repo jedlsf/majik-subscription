@@ -54,27 +54,94 @@ function normalizeQuantityRecord(value:unknown,path:string,allowedIds:ReadonlySe
  for(const key of keys){if(typeof key!=="string")fail(path,"cannot contain symbol keys.");if(!allowedIds.has(key))fail(path+"."+key,"does not match a pricing component ID.");Object.defineProperty(result,key,{value:quantity(input[key],path+"."+key),enumerable:true,configurable:false,writable:false});}
  return Object.freeze(result);
 }
+function copyQuoteObject(
+ value:unknown,
+ path:string,
+ allowedKeys:ReadonlySet<string>,
+ optionalKeys:ReadonlySet<string> = new Set()
+):Record<string,unknown>{
+ const source=object(value,path);
+ const result:Record<string,unknown>=Object.create(null) as Record<string,unknown>;
+ for(const key of Reflect.ownKeys(source)){
+  if(typeof key!=="string")fail(path,"cannot contain symbol keys.");
+  if(!allowedKeys.has(key))fail(path+"."+key,"is not a supported property.");
+  const descriptor=Object.getOwnPropertyDescriptor(source,key);
+  if(!descriptor||!("value"in descriptor))fail(path+"."+key,"must be an own data property.");
+  if(descriptor.value===undefined&&optionalKeys.has(key))continue;
+  Object.defineProperty(result,key,{value:descriptor.value,enumerable:true,configurable:true,writable:true});
+ }
+ return result;
+}
 function normalizeQuoteInput(value:SubscriptionPriceQuoteInput,pricing:SubscriptionPricing):NormalizedQuoteInput{
- const input=object(cloneSubscriptionData(value,"quote input"),"quote input");const allowedProperties=new Set(["quantities","addOns","taxes"]);
- for(const key of Reflect.ownKeys(input))if(typeof key!=="string"||!allowedProperties.has(key))fail("quote input."+String(key),"is not a supported property.");
- const componentIds=new Set<string>();const addOnComponentIds=new Map<string,Set<string>>();pricing.components.forEach(v=>componentIds.add(v.id));
- for(const extra of pricing.addOns??[]){const ids=new Set(extra.components.map(v=>v.id));addOnComponentIds.set(extra.id,ids);ids.forEach(id=>componentIds.add(id));}
- const quantities=input.quantities===undefined?Object.freeze(Object.create(null) as Record<string,number>):normalizeQuantityRecord(input.quantities,"quote input.quantities",componentIds);
- if(input.addOns!==undefined&&!Array.isArray(input.addOns))fail("quote input.addOns","must be an array.");
- const rawSelections=(input.addOns??[]) as unknown[];if(rawSelections.length>MAJIK_SUBSCRIPTION_LIMITS.addOns)fail("quote input.addOns","exceeds the add-on selection limit.");
+ const allowedRoot=new Set(["quantities","addOns","taxes"]);
+ const root=copyQuoteObject(value,"quote input",allowedRoot,allowedRoot);
+ if(root.addOns!==undefined){
+  if(!Array.isArray(root.addOns))fail("quote input.addOns","must be an array.");
+  const source=root.addOns as unknown[];
+  if(source.length>MAJIK_SUBSCRIPTION_LIMITS.addOns)fail("quote input.addOns","exceeds the add-on selection limit.");
+  const safeSelections:Record<string,unknown>[]=[];
+  for(let index=0;index<source.length;index++){
+   const descriptor=Object.getOwnPropertyDescriptor(source,String(index));
+   if(!descriptor||!("value"in descriptor))fail("quote input.addOns["+index+"]","must be a dense array of data properties.");
+   safeSelections.push(copyQuoteObject(
+    descriptor.value,
+    "quote input.addOns["+index+"]",
+    new Set(["id","quantity","quantities"]),
+    new Set(["quantities"])
+   ));
+  }
+  root.addOns=safeSelections;
+ }
+ const input=object(cloneSubscriptionData(root,"quote input"),"quote input");
+ const componentIds=new Set<string>();
+ const addOnComponentIds=new Map<string,Set<string>>();
+ pricing.components.forEach(v=>componentIds.add(v.id));
+ for(const extra of pricing.addOns??[]){
+  const ids=new Set(extra.components.map(v=>v.id));
+  addOnComponentIds.set(extra.id,ids);
+  ids.forEach(id=>componentIds.add(id));
+ }
+ const quantities=input.quantities===undefined
+  ?Object.freeze(Object.create(null) as Record<string,number>)
+  :normalizeQuantityRecord(input.quantities,"quote input.quantities",componentIds);
+ const rawSelections=(input.addOns??[]) as unknown[];
  const selections=rawSelections.map((raw,index)=>{
-  const path="quote input.addOns["+index+"]";const entry=object(raw,path);
-  for(const key of Reflect.ownKeys(entry))if(key!=="id"&&key!=="quantity"&&key!=="quantities")fail(path+"."+String(key),"is not a supported property.");
-  const id=string(entry.id,path+".id",128);const count=quantity(entry.quantity,path+".quantity",false);if(!Number.isSafeInteger(count))fail(path+".quantity","must be a safe integer.");
-  const ids=addOnComponentIds.get(id);if(!ids)fail(path+".id","does not identify a configured add-on.");
-  const addonQuantities=entry.quantities===undefined?undefined:normalizeQuantityRecord(entry.quantities,path+".quantities",ids);
+  const path="quote input.addOns["+index+"]";
+  const entry=object(raw,path);
+  const id=string(entry.id,path+".id",128);
+  const count=quantity(entry.quantity,path+".quantity",false);
+  if(!Number.isSafeInteger(count))fail(path+".quantity","must be a safe integer.");
+  const ids=addOnComponentIds.get(id);
+  if(!ids)fail(path+".id","does not identify a configured add-on.");
+  const addonQuantities=entry.quantities===undefined
+   ?undefined
+   :normalizeQuantityRecord(entry.quantities,path+".quantities",ids);
   return {id,quantity:count,...(addonQuantities===undefined?{}:{quantities:addonQuantities})};
  });
- const seen=new Set<string>();for(const selection of selections){if(seen.has(selection.id))fail("quote input.addOns","cannot select an add-on more than once.");seen.add(selection.id);const definition=pricing.addOns?.find(v=>v.id===selection.id);if(definition?.maximumQuantity!==undefined&&selection.quantity>definition.maximumQuantity)fail("quote input.addOns."+selection.id,"exceeds its maximum quantity.");}
+ const seen=new Set<string>();
+ for(const selection of selections){
+  if(seen.has(selection.id))fail("quote input.addOns","cannot select an add-on more than once.");
+  seen.add(selection.id);
+  const definition=pricing.addOns?.find(v=>v.id===selection.id);
+  if(definition?.maximumQuantity!==undefined&&selection.quantity>definition.maximumQuantity){
+   fail("quote input.addOns."+selection.id,"exceeds its maximum quantity.");
+  }
+ }
  if(input.taxes!==undefined&&!Array.isArray(input.taxes))fail("quote input.taxes","must be an array.");
- const rawTaxes=(input.taxes??[]) as unknown[];if(rawTaxes.length>MAJIK_SUBSCRIPTION_LIMITS.taxes)fail("quote input.taxes","exceeds the tax-line limit.");
- const usedIds=new Set<string>(componentIds);pricing.addOns?.forEach(v=>usedIds.add(v.id));pricing.adjustments?.forEach(v=>usedIds.add(v.id));
- const taxes=rawTaxes.map((raw,index)=>{const path="quote input.taxes["+index+"]";const tax=object(raw,path);const id=string(tax.id,path+".id",128);const name=string(tax.name,path+".name");if(usedIds.has(id))fail(path+".id","duplicates another quote line identifier.");usedIds.add(id);return {id,name,amount:money(tax.amount,pricing.currency,path+".amount")};});
+ const rawTaxes=(input.taxes??[]) as unknown[];
+ if(rawTaxes.length>MAJIK_SUBSCRIPTION_LIMITS.taxes)fail("quote input.taxes","exceeds the tax-line limit.");
+ const usedIds=new Set<string>(componentIds);
+ pricing.addOns?.forEach(v=>usedIds.add(v.id));
+ pricing.adjustments?.forEach(v=>usedIds.add(v.id));
+ const taxes=rawTaxes.map((raw,index)=>{
+  const path="quote input.taxes["+index+"]";
+  const tax=object(raw,path);
+  const id=string(tax.id,path+".id",128);
+  const name=string(tax.name,path+".name");
+  if(usedIds.has(id))fail(path+".id","duplicates another quote line identifier.");
+  usedIds.add(id);
+  return {id,name,amount:money(tax.amount,pricing.currency,path+".amount")};
+ });
  return {quantities,addOns:selections,taxes};
 }
 function quoteComponents(components:readonly SubscriptionPriceComponent[],quantities:Readonly<Record<string,number>>,multiplier:number,source:"component"|"add-on",currency:string,lines:SubscriptionPriceQuoteLine[],extensions?:SubscriptionPricingExtensionRegistry):{recurring:MajikMoney;oneTime:MajikMoney}{
