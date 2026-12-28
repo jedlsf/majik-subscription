@@ -181,7 +181,9 @@ function transformSubscriptionData<T>(value: T, mode: DataMode, field: string): 
     }
 
     if (mode === "deserialize" && isSubscriptionPlainRecord(input)) {
-      const marker = Object.getOwnPropertyDescriptor(input, "__type");
+      let marker: PropertyDescriptor | undefined;
+      try { marker = Object.getOwnPropertyDescriptor(input, "__type"); }
+      catch { fail(path + ".__type", "cannot be inspected safely."); }
       if (marker !== undefined && "value" in marker && marker.value === "MajikMoney") {
         const dto = readMoneyDTO(input, path);
         addMoneyToken(dto, path);

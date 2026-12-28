@@ -47,7 +47,7 @@ export interface SubscriptionPayloadInspection {
 
 function parsePayloadInput(input: unknown): unknown {
   if (typeof input !== "string")
-    return cloneSubscriptionData(input, "subscription payload");
+    return input;
   if (
     input.length > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength ||
     utf8ByteLength(input) > MAJIK_SUBSCRIPTION_LIMITS.maxJSONLength
@@ -89,7 +89,7 @@ export function migrateSubscriptionPayload(
   if (!isSubscriptionPlainRecord(initial)) {
     throw new TypeError("Subscription payload must be a plain object.");
   }
-  let current: Record<string, unknown> = initial;
+  let current: Record<string, unknown> = cloneSubscriptionData(initial, "subscription payload");
 
   const versionValue = readSubscriptionOwnDataProperty(
     current,

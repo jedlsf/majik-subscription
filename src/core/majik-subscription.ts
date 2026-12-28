@@ -16,6 +16,7 @@ import type { SubscriptionMonthlyProjection, SubscriptionMonthlyProjectionInput,
 import type { MajikSubscriptionJSON } from "./contracts/subscription-serialization.js";
 import { MAJIK_SUBSCRIPTION_SCHEMA_VERSION, MAJIK_SUBSCRIPTION_LIMITS } from "./constants/subscription.js";
 import { assertSubscriptionId } from "./types/subscription-id.js";
+import { assertSubscriptionInterval } from "./utils/subscription-validation.js";
 import {
   cloneSubscriptionData,
   mergeSubscriptionData,
@@ -50,17 +51,44 @@ function makeBaseInit<TType extends string,TId extends string,TAttributes extend
   };
 }
 function normalizeMetadata<TType extends string,TAttributes extends SubscriptionAttributes>(value:SubscriptionMetadata<TType,TAttributes>):SubscriptionMetadata<TType,TAttributes> {
-  const snapshot=cloneSubscriptionData(value,"subscription metadata");
-  const pricing=snapshot.pricing===undefined?undefined:normalizeSubscriptionPricing(snapshot.pricing);
-  if(pricing&&(pricing.interval.unit!==snapshot.billing.interval.unit||pricing.interval.count!==snapshot.billing.interval.count)) throw new TypeError("pricing.interval must match billing.interval.");
+  const snapshot = cloneSubscriptionData(value, "subscription metadata");
+  const metadata = readSubscriptionOwnDataProperties(
+    snapshot,
+    "subscription metadata",
+    ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning", "sku", "photos", "pricing"],
+    ["category", "type", "description", "attributes", "billing", "entitlements", "costing", "planning"],
+  );
+  const description = readSubscriptionOwnDataProperties(
+    metadata.description,
+    "subscription metadata.description",
+    ["text", "html", "seo"],
+    ["text"],
+  );
+  const billing = readSubscriptionOwnDataProperties(
+    metadata.billing,
+    "subscription metadata.billing",
+    ["interval", "trialDays", "cancellationNoticeDays", "proration", "autoRenewByDefault"],
+    ["interval", "proration", "autoRenewByDefault"],
+  );
+  const cadence = assertSubscriptionInterval(billing.interval, "billing.interval");
+  const pricing = metadata.pricing === undefined ? undefined : normalizeSubscriptionPricing(metadata.pricing);
+  if (pricing && (pricing.interval.unit !== cadence.unit || pricing.interval.count !== cadence.count)) {
+    throw new TypeError("pricing.interval must match billing.interval.");
+  }
+  const normalizedBilling = Object.assign(
+    Object.create(null) as Record<string, unknown>,
+    billing,
+    { interval: cadence },
+  );
   return {
-    ...snapshot,
-    attributes:cloneSubscriptionData(snapshot.attributes,"metadata.attributes"),
-    billing:cloneSubscriptionData(snapshot.billing,"metadata.billing"),
-    ...(pricing===undefined?{}:{pricing}),
-    entitlements:normalizeSubscriptionEntitlements(snapshot.entitlements),
-    costing:normalizeSubscriptionCosting(snapshot.costing),
-    planning:normalizeSubscriptionPlanning(snapshot.planning)
+    ...(metadata as unknown as SubscriptionMetadata<TType,TAttributes>),
+    description: description as unknown as SubscriptionMetadata<TType,TAttributes>["description"],
+    attributes: cloneSubscriptionData(metadata.attributes, "metadata.attributes") as TAttributes,
+    billing: normalizedBilling as unknown as SubscriptionMetadata<TType,TAttributes>["billing"],
+    ...(pricing === undefined ? {} : { pricing }),
+    entitlements: normalizeSubscriptionEntitlements(metadata.entitlements),
+    costing: normalizeSubscriptionCosting(metadata.costing),
+    planning: normalizeSubscriptionPlanning(metadata.planning),
   };
 }
 
@@ -87,6 +115,21 @@ export class MajikSubscription<
     );
     const capabilityValues = initSnapshot.capabilities;
     delete initSnapshot.capabilities;
+    const settings = readSubscriptionOwnDataProperties(
+      initSnapshot.settings,
+      "init.settings",
+      ["status", "visibility", "system"],
+      ["status", "visibility"],
+    );
+    if (settings.system !== undefined) {
+      settings.system = readSubscriptionOwnDataProperties(
+        settings.system,
+        "init.settings.system",
+        ["isRestricted", "restrictedUntil"],
+        ["isRestricted"],
+      );
+    }
+    initSnapshot.settings = settings;
     const capabilities = capabilityValues === undefined
       ? []
       : readBoundedSubscriptionArrayEntries(

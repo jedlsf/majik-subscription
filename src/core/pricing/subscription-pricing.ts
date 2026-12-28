@@ -262,15 +262,12 @@ function adjustment(
 ): SubscriptionPriceAdjustment {
   const path = "pricing.adjustments[" + index + "]";
   const x = object(value, path);
-  for (const key of Reflect.ownKeys(x)) {
-    if (
-      typeof key !== "string" ||
-      !["id", "name", "kind", "direction", "amount", "rate", "scope"].includes(
-        key,
-      )
-    )
-      fail(path + "." + String(key), "is not a supported property.");
-  }
+  const allowedKeys = x.kind === "fixed"
+    ? ["id", "name", "kind", "direction", "amount", "scope"]
+    : x.kind === "percentage"
+      ? ["id", "name", "kind", "direction", "rate", "scope"]
+      : ["id", "name", "kind", "direction", "scope"];
+  assertSubscriptionKeys(x, allowedKeys, path);
   if (x.direction !== "discount" && x.direction !== "surcharge")
     fail(path + ".direction", "must be discount or surcharge.");
   const scope = x.scope === undefined ? "all" : x.scope;

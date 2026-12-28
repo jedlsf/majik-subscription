@@ -56,18 +56,25 @@ export function createMajikSubscription<
     !input.category.trim()
   )
     throw new TypeError("Subscription name and category are required.");
-  const cadence = input.billing?.interval ??
+  const billingInput = input.billing === undefined
+    ? undefined
+    : readSubscriptionOwnDataProperties(
+        input.billing,
+        "subscription factory input.billing",
+        ["interval", "trialDays", "cancellationNoticeDays", "proration", "autoRenewByDefault"],
+      ) as unknown as NonNullable<typeof input.billing>;
+  const cadence = billingInput?.interval ??
     input.pricing?.interval ?? { unit: "month" as const, count: 1 };
   const billing: SubscriptionBillingTerms = {
     interval: cadence,
-    ...(input.billing?.trialDays === undefined
+    ...(billingInput?.trialDays === undefined
       ? {}
-      : { trialDays: input.billing.trialDays }),
-    ...(input.billing?.cancellationNoticeDays === undefined
+      : { trialDays: billingInput.trialDays }),
+    ...(billingInput?.cancellationNoticeDays === undefined
       ? {}
-      : { cancellationNoticeDays: input.billing.cancellationNoticeDays }),
-    proration: input.billing?.proration ?? "none",
-    autoRenewByDefault: input.billing?.autoRenewByDefault ?? true,
+      : { cancellationNoticeDays: billingInput.cancellationNoticeDays }),
+    proration: billingInput?.proration ?? "none",
+    autoRenewByDefault: billingInput?.autoRenewByDefault ?? true,
   };
   const pricing =
     input.pricing === undefined
