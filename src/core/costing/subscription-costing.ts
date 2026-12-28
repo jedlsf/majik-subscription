@@ -888,11 +888,21 @@ export function calculateSubscriptionCostPerSubscriber(
   const snapshot = record(
     cloneSubscriptionData(estimate, "cost estimate"),
     "cost estimate",
-    ["complete", "recurringCostOfServiceTotal"],
+    [
+      "currency", "lines", "complete", "unallocatedSharedLineIds",
+      "directTotal", "allocatedTotal", "costOfServiceTotal", "operatingExpenseTotal",
+      "fixedTotal", "variableTotal", "recurringTotal", "oneTimeTotal",
+      "recurringCostOfServiceTotal", "recurringOperatingExpenseTotal",
+      "recurringFixedCostOfServiceTotal", "recurringVariableCostOfServiceTotal",
+      "oneTimeCostOfServiceTotal", "oneTimeOperatingExpenseTotal", "total"
+    ],
   );
   const total = snapshot.recurringCostOfServiceTotal;
   if (!(total instanceof MajikMoney) || total.toMinorBigInt() < 0n) {
     throw new TypeError("cost estimate recurring cost of service must be a non-negative MajikMoney value.");
+  }
+  if (typeof snapshot.currency !== "string" || snapshot.currency !== total.currency.code) {
+    throw new TypeError("cost estimate currency must match its recurring cost total.");
   }
   if (typeof snapshot.complete !== "boolean") {
     throw new TypeError("cost estimate complete must be boolean.");

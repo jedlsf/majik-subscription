@@ -413,15 +413,20 @@ export class MajikSubscription<
 
   /** Serialize a validated plan using the versioned subscription JSON envelope. */
   override toJSON():MajikSubscriptionJSON<TType,TId,TAttributes> {
-    this.assertValid();const base=this.toBaseJSON();
-    const metadata=cloneSubscriptionData(this.metadata,"subscription JSON metadata") as unknown as MajikSKUDeepReadonly<SubscriptionMetadata<TType,TAttributes>>;
-    const settings=cloneSubscriptionData(this.settings,"subscription JSON settings");
+    this.assertValid();
+    const base=this.toBaseJSON();
     const envelope = Object.assign(
       Object.create(null) as Record<string, unknown>,
       base,
-      {schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,__type:this.__type,metadata,settings}
+      {
+        schemaVersion:MAJIK_SUBSCRIPTION_SCHEMA_VERSION,
+        __type:this.__type,
+        metadata:this.metadata,
+        settings:this.settings
+      }
     );
-    return Object.freeze(envelope) as MajikSubscriptionJSON<TType,TId,TAttributes>;
+    const serialized = serializeSubscriptionData(envelope);
+    return Object.freeze(serialized) as MajikSubscriptionJSON<TType,TId,TAttributes>;
   }
 
   /** Parse a version 1 envelope and restore MajikMoney instances before validation. */

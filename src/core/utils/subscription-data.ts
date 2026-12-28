@@ -99,7 +99,10 @@ function readMoneyDTO(value: unknown, path: string): MoneyDTO {
   ) {
     fail(path, "is not in canonical form as a MajikMoney DTO.");
   }
-  return { __type: "MajikMoney", amount, currency };
+  return Object.assign(
+    Object.create(null) as Record<string, unknown>,
+    { __type: "MajikMoney", amount, currency },
+  ) as MoneyDTO;
 }
 
 function moneyDTO(value: MajikMoney, path: string): MoneyDTO {
@@ -437,10 +440,14 @@ export function readBoundedSubscriptionArrayEntries(
       field + " must be dense and contain no extra properties.",
     );
   const output: unknown[] = [];
+  Object.defineProperty(output, "toJSON", {
+    value: undefined,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
   for (let index = 0; index < length; index += 1) {
-    output.push(
-      ownDescriptor(source, String(index), field + "[" + index + "]").value,
-    );
+    output[index] = ownDescriptor(source, String(index), field + "[" + index + "]").value;
   }
   for (const key of keys) {
     if (key === "length" || key === "toJSON") continue;
