@@ -1,212 +1,335 @@
-# Resource Costing and Subscription Unit Economics
+# Costing and Subscription Economics
 
-MajikSubscription estimates the cost of delivering a reusable plan from explicit resource rates and period assumptions. It does not collect telemetry, query cloud providers, allocate portfolio invoices automatically, or write accounting records. The consuming application supplies measured quantities and shared-pool values.
+MajikSubscription can estimate the cost of delivering a plan and compare those costs with the plan's recurring revenue. It can also calculate subscriber movement, revenue retention and basic unit-economics measures.
 
-All monetary values use MajikMoney. Every cost model and estimate uses one currency; conversion is never implicit.
+Every result is calculated from values supplied by your application. The SDK does not collect actual usage, read cloud invoices, discover resources or predict customer behavior.
 
-## Resource cost model
+## What the costing model does
 
-Each resource line has a stable ID and name. The category is a free-form string so plans can use common categories such as database, compute, storage, WAF/security, network, backup, monitoring, maintenance, support, licensing, third-party services or an application-defined category.
+A cost definition describes one resource or expense. A cost estimate calculates an amount for those definitions using the quantities and shared-pool values supplied for that estimate.
 
-The remaining dimensions determine how the amount participates in unit economics:
+A useful cost line records:
+
+- Its stable ID and readable name.
+- Its category, such as compute, database, storage, security, network, backup, monitoring, support, maintenance or licensing.
+- Whether it is a cost of service or an operating expense.
+- Whether it belongs directly to the plan or is allocated from a shared resource.
+- Whether it is recurring or one-time.
+- The rate, unit and quantity rule used to calculate the line.
+
+All money values use MajikMoney and must use the model's declared currency. Currency conversion is never automatic.
+
+## Cost types
+
+MajikSubscription supports these cost drivers:
+
+| Type | How it is calculated | Example |
+| --- | --- | --- |
+| `fixed` | A set amount, optionally multiplied by a fixed quantity | Monthly database reservation |
+| `per-subscriber` | Rate multiplied by the active or new subscriber count | Support or licence cost per subscriber |
+| `measured-unit` | Rate multiplied by an explicitly supplied quantity | Storage per GB-month or requests per million |
+| `tiered` | A measured quantity priced by volume or graduated bands | Provider pricing that changes by usage level |
+| `shared-pool` | A caller-supplied shared bill multiplied by an explicit allocation share | A database cluster used by several plans |
+
+A recurring cost declares its interval, such as month or year. The estimate converts recurring rates to monthly equivalents. One-time charges remain separate from recurring totals.
+
+A measured-unit or tiered cost uses a `quantityKey`. Supply a value for every configured key when requesting an estimate. A missing measurement is an error; it is never assumed to be zero.
+
+## Define costs
+
+The following example adds one fixed monthly hosting line and one per-subscriber monthly support line:
+
+```ts
+import { MajikMoney } from "@thezelijah/majik-money";
+
+const monthly = { unit: "month" as const, count: 1 };
+
+plan.setCosting({
+  currency: "PHP",
+  components: [
+    {
+      id: "hosting",
+      name: "Application hosting",
+      kind: "fixed",
+      category: "compute",
+      treatment: "cost-of-service",
+      attribution: "direct",
+      charge: "recurring",
+      interval: monthly,
+      unitCost: MajikMoney.fromMajor(1200, "PHP")
+    },
+    {
+      id: "support",
+      name: "Subscriber support",
+      kind: "per-subscriber",
+      category: "support",
+      treatment: "cost-of-service",
+      attribution: "direct",
+      charge: "recurring",
+      interval: monthly,
+      unitCost: MajikMoney.fromMajor(35, "PHP")
+    }
+  ]
+});
+```
+
+Use `treatment: "cost-of-service"` for the resources required to deliver the product or service. Use `treatment: "operating-expense"` for costs such as sales or general administration that are not part of direct delivery.
+
+Direct costs belong to the plan. Shared costs are allocated from a common pool using an explicit allocation basis.
+
+## Estimate resource costs
+
+Pass the subscriber count when the model has per-subscriber costs:
+
+```ts
+const estimate = plan.getCostEstimate({
+  subscribers: 250
+});
+
+console.log("Total cost:", estimate.total.format());
+console.log("Cost of service:", estimate.costOfServiceTotal.format());
+console.log("Operating expenses:", estimate.operatingExpenseTotal.format());
+```
+
+For measured resources, supply each configured quantity by its key:
+
+```ts
+const estimate = plan.getCostEstimate({
+  subscribers: 250,
+  quantities: {
+    "storage-gb-month": 800,
+    "api-million-requests": 12
+  }
+});
+```
+
+The keys must match the cost components' `quantityKey` properties. Quantities can represent a whole-plan amount or a per-subscriber amount, as declared by `quantityScope`.
+
+### Shared resource pools
+
+A shared pool lets an application allocate part of a common bill to a plan. The application supplies the bill amount and the allocation numerator and denominator for the period:
+
+```ts
+const estimate = plan.getCostEstimate({
+  subscribers: 250,
+  sharedPools: {
+    "shared-database": {
+      amount: MajikMoney.fromMajor(12000, "PHP"),
+      interval: { unit: "month", count: 1 },
+      numerator: 250,
+      denominator: 1000
+    }
+  }
+});
+```
+
+This example assigns one quarter of a shared monthly database cost to the plan. The estimate retains the amount, interval, numerator, denominator and calculated share so the result can be reviewed.
+
+Each configured shared pool requires a matching input. A zero denominator produces an unallocated line, marks the estimate incomplete and makes dependent profitability results unavailable. The SDK does not guess an allocation.
+
+## Understand the estimate
+
+Cost estimates retain the individual lines and separate totals for:
+
+- Direct costs and allocated shared costs.
+- Cost of service and operating expenses.
+- Fixed costs and variable costs.
+- Recurring costs and one-time costs.
+
+One-time costs are included in the overall estimate but are not included in recurring monthly profitability.
+
+## Subscriber planning
+
+Planning stores monthly subscriber assumptions using the canonical `YYYY-MM` month format.
+
+New forecasts should use these fields:
 
 | Field | Meaning |
 | --- | --- |
-| treatment | cost-of-service or operating-expense |
-| attribution | direct resource cost or shared-pool allocation |
-| charge | recurring or one-time |
-| interval | rate period: day, week, month or year |
-| behavior | fixed or variable for fixed/variable totals |
-| kind | fixed, per-subscriber, measured-unit, tiered or shared-pool |
-| unit | human-readable rate unit such as GB-month, compute-hour or support-hour |
-| quantityKey | caller-supplied measurement name for measured/tiered drivers |
-| quantityScope | plan total or per-subscriber measurement |
+| `startingSubscribers` | Active subscribers at the start of the month |
+| `newSubscribers` | Subscribers acquired during the month |
+| `churnedSubscribers` | Subscribers lost during the month |
+| `averageActiveSubscribers` | Optional average active count for the month |
+| `expectedChurnRate` | Optional churn assumption used only when an opening count is supplied and churned count is omitted |
 
-Recurring direct cost components must declare an interval for new resource-level definitions. The normalizer retains the interval and calculates a monthly equivalent using the package calendar-average convention. One-time costs are never folded into recurring monthly totals. Older fixed/per-subscriber definitions remain valid with monthly defaults; legacy per-unit definitions are accepted and normalized to measured-unit using the component ID as the quantity key.
-
-## Cost drivers
-
-### Fixed
-
-A fixed line models a resource reservation, minimum database instance, monitoring subscription or fixed monthly support retainer.
-
-```ts
-{
-  id: "primary-database",
-  name: "Primary database",
-  kind: "fixed",
-  category: "database",
-  treatment: "cost-of-service",
-  attribution: "direct",
-  charge: "recurring",
-  interval: { unit: "month", count: 1 },
-  unitCost: php(1500)
-}
-```
-
-### Per subscriber
-
-Per-subscriber cost models scale using the subscriber input. Recurring lines use the active/average subscriber assumption. One-time lines use newSubscribers, which is suitable for onboarding or provisioning costs.
-
-```ts
-{
-  id: "support-seat",
-  name: "Support per subscriber",
-  kind: "per-subscriber",
-  category: "support",
-  treatment: "cost-of-service",
-  charge: "recurring",
-  interval: { unit: "month", count: 1 },
-  unitCost: php(35)
-}
-```
-
-### Measured unit
-
-Measured resources declare a unique quantityKey, a unit and whether the quantity already represents the plan total or must be multiplied by subscribers.
-
-```ts
-{
-  id: "object-storage",
-  name: "Object storage",
-  kind: "measured-unit",
-  category: "storage",
-  treatment: "cost-of-service",
-  charge: "recurring",
-  interval: { unit: "month", count: 1 },
-  unitCost: php(12),
-  unit: "GB-month",
-  quantityKey: "object-storage-gb",
-  quantityScope: "plan"
-}
-```
-
-For plan-total scope, an input of 80 GB is billed once as 80 GB. For per-subscriber scope, an input of 2 GB and 25 active subscribers is calculated as 50 GB. These two scopes prevent the common error of multiplying an already-aggregated plan quantity by subscriber count.
-
-Every configured measured/tiered quantity key is mandatory for an estimate. Missing keys cause a validation error; they are not silently treated as zero. Extra unknown quantity keys are also rejected.
-
-### Tiered resource rates
-
-Tiered resource costs support volume and graduated schedules. Volume applies the selected tier rate to the entire measured quantity. Graduated costing applies each rate only to the units inside that marginal tier. The final tier must be unbounded.
-
-```ts
-{
-  id: "waf-requests",
-  name: "WAF requests",
-  kind: "tiered",
-  category: "waf",
-  treatment: "cost-of-service",
-  charge: "recurring",
-  interval: { unit: "month", count: 1 },
-  mode: "graduated",
-  unit: "million requests",
-  quantityKey: "waf-request-millions",
-  quantityScope: "plan",
-  tiers: [
-    { upToQuantity: 10, unitCost: php(8) },
-    { upToQuantity: 50, unitCost: php(6) },
-    { upToQuantity: null, unitCost: php(4) }
-  ]
-}
-```
-
-## Direct and shared resources
-
-Direct costs are computed from the plan's own rate and quantity. Shared costs allocate an explicitly supplied pool amount to this plan by a reproducible ratio. Four allocation bases are named: fixed-share, subscriber-share, usage-share and revenue-share. The consuming application selects the numerator and denominator that implement the chosen basis.
-
-A shared component declares kind shared-pool, attribution shared and an allocationBasis. Its period-specific pool amount and ratio are supplied to the estimator:
-
-```ts
-const estimate = professional.getCostEstimate({
-  subscribers: 250,
-  newSubscribers: 30,
-  sharedPools: {
-    "shared-database": {
-      amount: php(12000),
-      interval: { unit: "month", count: 1 },
-      numerator: 250,
-      denominator: 1000
-    }
-  }
-});
-```
-
-The line preserves the pool amount, interval, numerator, denominator, basis and calculated share. A zero denominator means the allocation cannot be computed: the line amount is null, the line ID appears in unallocatedSharedLineIds, and the estimate has complete false. Totals exclude that unknown amount but expose the incomplete state. Profitability derived from an incomplete estimate is null, preventing an understated margin from appearing valid.
-
-Pool amounts, denominators and measured quantities are period-specific input data. The SDK does not fetch cloud bills, store pool snapshots or decide which allocation denominator is authoritative.
-
-## Cost estimate shape and totals
-
-estimateSubscriptionCosting(costing, input) returns detached cost lines with the source dimensions, original rate amount, monthly equivalent, calculated quantity, units, tier bands or allocation evidence. For a standalone estimate, subscribers defaults to 1 and newSubscribers defaults to 0. Monthly projections pass their forecast counts explicitly. getCostPerSubscriber returns null unless a subscriber basis is supplied.
-
-Totals distinguish direct and allocated costs, cost-of-service and operating expenses, fixed and variable costs, recurring monthly-equivalent costs and one-time costs, recurring cost-of-service and recurring operating expenses, recurring fixed/variable cost of service, and one-time cost-of-service/operating-expense amounts.
-
-The grand estimate total is recurring monthly-equivalent cost plus one-time cost. Individual recurring lines retain their original rate-period amount and monthlyAmount side by side. The estimate is a scenario calculation, not an accounting record.
-
-## Quotes, MRR and one-time revenue
-
-A price adjustment can target recurring, one-time or all quote amounts. The default scope is all for backward compatibility. An all-scope adjustment is allocated pro rata across gross recurring and one-time subtotals; the recurring and one-time portions are preserved on the adjustment quote line. A scoped discount cannot exceed its selected charge class.
-
-MRR is calculated from net recurring quote value after recurring-scoped adjustments and the recurring share of all-scoped adjustments, converted to a monthly equivalent before taxes. ARR is twelve times net MRR. Net one-time revenue remains separate. Tax is an explicit quote input and is excluded from revenue/margin denominators.
-
-## Monthly projection
-
-The existing monthly planning contract supplies activeSubscribers, newSubscribers and churnedSubscribers. The Phase 4 forecast redesign is not part of this phase. For Phase 3, monthly projection accepts explicit resource quantities and shared-pool inputs and passes them through to the cost engine:
-
-```ts
-const january = professional.getMonthlyProjection("2027-01", {
-  costQuantities: {
-    "object-storage-gb": 80,
-    "waf-request-millions": 15
-  },
-  sharedPools: {
-    "shared-database": {
-      amount: php(12000),
-      interval: { unit: "month", count: 1 },
-      numerator: 250,
-      denominator: 1000
-    }
-  }
-});
-
-console.log(january.mrr.format());
-console.log(january.costOfService.format());
-console.log(january.grossMargin);
-console.log(january.contributionMargin);
-console.log(january.operatingMargin);
-```
-
-A projection with configured measured keys but no corresponding costQuantities fails. A configured shared pool without period input also fails. If a denominator is zero, estimate completeness and derived profit/margin values are marked incomplete/null.
-
-## Unit-economics formulas
-
-The monthly recurring calculations are:
+Ending subscribers are calculated as:
 
 ```text
-gross profit        = net MRR - recurring cost of service
-contribution profit = net MRR - recurring variable cost of service
-operating profit    = gross profit - recurring operating expenses
-gross margin        = gross profit / net MRR
-contribution margin = contribution profit / net MRR
-operating margin    = operating profit / net MRR
-cost per subscriber = recurring cost of service / active subscribers
-ARR                 = net MRR x 12
+ending subscribers = starting subscribers + new subscribers - churned subscribers
 ```
 
-A zero MRR denominator yields null margins, not NaN or an invented percentage. A zero active-subscriber denominator yields null cost per subscriber. Incomplete shared allocations also yield null profitability and cost-per-subscriber results.
+When `averageActiveSubscribers` is not supplied, the SDK uses the arithmetic mean of the opening and ending counts. This is a simple estimate, not a measured daily average.
 
-Break-even uses explicit assumptions and does not infer them from the plan automatically:
+The older `activeSubscribers` field remains accepted as a deprecated average-only compatibility field. It can continue to support historical projections, but it does not identify an opening balance and cannot by itself produce ending subscriber counts or logo churn.
+
+Example:
 
 ```ts
-const breakEven = professional.getBreakEvenSubscribers({
-  fixedMonthlyCostOfService: php(12000),
-  monthlyRevenuePerSubscriber: php(499),
-  variableMonthlyCostPerSubscriber: php(85)
+plan.setPlanning({
+  forecasts: [
+    {
+      month: "2027-01",
+      startingSubscribers: 250,
+      newSubscribers: 30,
+      churnedSubscribers: 8
+    },
+    {
+      month: "2027-02",
+      startingSubscribers: 272,
+      newSubscribers: 40,
+      churnedSubscribers: 10,
+      averageActiveSubscribers: 290
+    }
+  ]
 });
+
+const movement = plan.getSubscriberMovement("2027-01");
+console.log("Ending subscribers:", movement.endingSubscribers);
+console.log("Logo churn:", movement.logoChurnRate);
 ```
 
-The helper calculates the whole-subscriber ceiling of fixed monthly cost divided by positive per-subscriber contribution (revenue minus variable delivery cost). It returns null when contribution is zero or negative and zero when fixed delivery cost is zero.
+A forecast does not update itself. Your application owns the subscriber records and decides which counts to provide.
+
+## Monthly financial projections
+
+A monthly projection combines the plan's price, subscriber forecast and cost model:
+
+```ts
+const january = plan.getMonthlyProjection("2027-01", {
+  quantitiesPerSubscriber: {
+    seats: 2
+  },
+  costQuantities: {
+    "storage-gb-month": 800
+  },
+  operatingExpenses: MajikMoney.fromMajor(500, "PHP")
+});
+
+console.log("MRR:", january.mrr.format());
+console.log("ARR:", january.arr.format());
+console.log("Cost of service:", january.costOfService.format());
+console.log("Gross profit:", january.grossProfit?.format());
+console.log("Gross margin:", january.grossMargin);
+console.log("Operating profit:", january.operatingProfit?.format());
+```
+
+Supply each required measured cost quantity and each configured shared pool. The projection returns an estimate and records whether cost allocation was complete.
+
+## Revenue and profitability
+
+The SDK uses net recurring revenue after recurring discounts and surcharges, before tax.
+
+| Measure | Calculation |
+| --- | --- |
+| MRR | Net recurring quote amount converted to a monthly equivalent |
+| ARR | MRR multiplied by twelve |
+| Gross profit | Net MRR minus recurring cost of service |
+| Gross margin | Gross profit divided by net MRR |
+| Contribution profit | Net MRR minus recurring variable cost of service |
+| Contribution margin | Contribution profit divided by net MRR |
+| Operating profit | Gross profit minus recurring operating expenses |
+| Operating margin | Operating profit divided by net MRR |
+| Cost per subscriber | Recurring cost of service divided by the supplied subscriber count |
+
+One-time revenue, one-time costs and taxes remain separate from these recurring measures. Tax amounts are supplied explicitly; the SDK does not calculate tax rates or determine tax jurisdiction.
+
+A zero revenue denominator or an incomplete shared allocation produces a `null` margin rather than a fabricated percentage or `NaN`.
+
+### Break-even subscribers
+
+Break-even uses explicit monthly assumptions:
+
+```ts
+const breakEven = plan.getBreakEvenSubscribers({
+  fixedMonthlyCostOfService: MajikMoney.fromMajor(12000, "PHP"),
+  monthlyRevenuePerSubscriber: MajikMoney.fromMajor(499, "PHP"),
+  variableMonthlyCostPerSubscriber: MajikMoney.fromMajor(85, "PHP")
+});
+
+console.log("Subscribers required to break even:", breakEven);
+```
+
+The calculation divides fixed monthly cost by positive per-subscriber contribution and rounds up to a whole subscriber. It returns `null` when revenue per subscriber does not exceed variable cost per subscriber.
+
+## Churn and revenue retention
+
+### Subscriber churn
+
+Logo churn is calculated from the explicit opening balance:
+
+```text
+logo churn rate = churned subscribers / starting subscribers
+```
+
+The rate is `null` when the starting count is missing or zero. The SDK reports the calculation basis so applications can distinguish explicit subscriber movements from an average-only legacy forecast.
+
+### Aggregate revenue movements
+
+Your application can also supply aggregate monthly recurring revenue movements:
+
+```ts
+const retention = plan.getRevenueRetention({
+  openingMRR: MajikMoney.fromMajor(20000, "PHP"),
+  newMRR: MajikMoney.fromMajor(2500, "PHP"),
+  expansionMRR: MajikMoney.fromMajor(500, "PHP"),
+  contractionMRR: MajikMoney.fromMajor(250, "PHP"),
+  churnedMRR: MajikMoney.fromMajor(1000, "PHP"),
+  reactivationMRR: MajikMoney.zero("PHP")
+});
+
+console.log("Closing MRR:", retention.closingMRR.format());
+console.log("GRR:", retention.grossRevenueRetention);
+console.log("NRR:", retention.netRevenueRetention);
+```
+
+All movement amounts must be non-negative MajikMoney values in the same currency. Closing MRR is:
+
+```text
+closing MRR = opening MRR
+            + new MRR
+            + expansion MRR
+            + reactivation MRR
+            - contraction MRR
+            - churned MRR
+```
+
+New MRR contributes to closing MRR but is excluded from GRR and NRR.
+
+```text
+gross revenue churn rate = (churned MRR + contraction MRR) / opening MRR
+
+net revenue churn rate = (churned MRR + contraction MRR
+                          - expansion MRR - reactivation MRR) / opening MRR
+
+GRR = (opening MRR - churned MRR - contraction MRR) / opening MRR
+
+NRR = (opening MRR - churned MRR - contraction MRR
+       + expansion MRR + reactivation MRR) / opening MRR
+```
+
+A zero opening MRR produces `null` rates. These are aggregate calculations, not customer cohort tracking.
+
+## ARPU, LTV and acquisition efficiency
+
+The consolidated metrics helper can derive additional indicators from supplied assumptions:
+
+- **ARPU:** net MRR divided by average active subscribers.
+- **Estimated LTV:** ARPU multiplied by gross margin and divided by monthly logo churn rate.
+- **CAC payback:** per-subscriber acquisition cost divided by monthly gross profit per average active subscriber.
+- **LTV:CAC:** estimated LTV divided by per-subscriber acquisition cost.
+
+These figures are simple models, not customer-cohort predictions. The application supplies acquisition cost and subscriber/revenue assumptions. Missing, zero or non-positive assumptions can make a metric undefined; the result reports `null` and includes an explanatory `undefinedMetrics` entry.
 
 ## Responsibility boundary
 
-MajikSubscription performs deterministic calculations only. The consuming application supplies telemetry, agreed subscriber counts, current resource measurements, pool invoices, allocation numerators/denominators, quote input, tax amounts and business assumptions. Authentication, authorization, billing execution, cloud resource discovery, accounting, persistence, forecasting and actual financial reporting remain outside this package.
+MajikSubscription calculates deterministic quotes and estimates. Your application remains responsible for:
+
+- Reading actual subscriber counts and usage measurements.
+- Reading resource bills and determining shared allocation inputs.
+- Defining the reporting period and the source of each assumption.
+- Persisting plans, customer agreements, forecasts and measured usage.
+- Enforcing concurrency and quota reservations.
+- Authentication, authorization, payment collection, invoicing and tax compliance.
+- Accounting records and actual financial reporting.
+
+See [Architecture](ARCHITECTURE.md), [Entitlements](ENTITLEMENTS.md) and [Agreement Snapshots](AGREEMENTS_AND_SNAPSHOTS.md) for the related domain boundaries.

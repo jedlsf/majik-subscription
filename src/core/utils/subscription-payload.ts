@@ -21,27 +21,46 @@ import {
   isSubscriptionPlainRecord,
 } from "./subscription-data.js";
 
+/** One caller-defined transformation from an older payload schema to a newer schema. */
 export interface SubscriptionPayloadMigration {
+  /** Schema version that this migration accepts. */
   readonly fromVersion: number;
+  /** Higher schema version that the migration produces. */
   readonly toVersion: number;
   /** Return a detached payload with schemaVersion set to toVersion. */
+  /** Transform a detached input and return a plain payload declaring toVersion. */
   readonly migrate: (payload: Readonly<Record<string, unknown>>) => unknown;
 }
 
+/** Non-throwing summary of whether a payload satisfies the supported subscription protocol. */
 export interface SubscriptionPayloadInspection {
+  /** Whether the payload passed the complete parse and domain validation. */
   readonly valid: boolean;
+  /** Schema version found in the supplied payload, when readable. */
   readonly schemaVersion?: number;
+  /** MajikSKU base schema version found in the payload, when readable. */
   readonly baseSchemaVersion?: number;
+  /** Validated plan identifier, available only when parsing succeeds. */
   readonly id?: string;
+  /** Validated display name, available only when parsing succeeds. */
   readonly name?: string;
+  /** Validated catalogue category. */
   readonly category?: string;
+  /** Validated plan classification. */
   readonly type?: string;
+  /** Validated catalogue lifecycle state. */
   readonly status?: string;
+  /** Whether the plan contains a pricing definition. */
   readonly hasPricing?: boolean;
+  /** Number of base pricing components in the definition. */
   readonly pricingComponentCount?: number;
+  /** Number of configured pricing add-ons. */
   readonly addOnCount?: number;
+  /** Number of feature entitlements. */
   readonly featureCount?: number;
+  /** Number of monthly subscriber forecast entries. */
   readonly forecastCount?: number;
+  /** Validation or parsing issues; empty when valid is true. */
   readonly issues: readonly string[];
 }
 

@@ -1,3 +1,4 @@
+/** Curated export surface for the main MajikSubscription package entry point. */
 export * from "./constants/subscription.js";
 export * from "./capabilities/index.js";
 export * from "./protocol/index.js";

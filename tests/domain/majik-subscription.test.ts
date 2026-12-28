@@ -144,6 +144,35 @@ describe("MajikSubscription", () => {
     expect(MajikSubscription.parseFromJSON(JSON.stringify(snapshot)).getPriceQuote().total.toMajor()).toBe(500);
   });
 
+  it("calculates MRR and ARR after recurring adjustments and before tax", () => {
+    const plan = createMajikSubscription({
+      id: "net-mrr",
+      name: "Net MRR",
+      category: "SaaS",
+      pricing: {
+        currency: "PHP",
+        interval: { unit: "month", count: 1 },
+        components: [{
+          id: "recurring",
+          name: "Recurring",
+          kind: "fixed",
+          amount: MajikMoney.fromMajor(100, "PHP")
+        }],
+        adjustments: [{
+          id: "promotion",
+          name: "Promotion",
+          kind: "fixed",
+          direction: "discount",
+          amount: MajikMoney.fromMajor(10, "PHP"),
+          scope: "recurring"
+        }]
+      }
+    });
+
+    expect(plan.getMRR().toMajor()).toBe(90);
+    expect(plan.getARR().toMajor()).toBe(1080);
+  });
+
   it("exposes Phase 3 resource costing and unit-economics convenience methods", () => {
     const plan = createMajikSubscription({
       id: "unit-economics",

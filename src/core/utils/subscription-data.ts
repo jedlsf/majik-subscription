@@ -4,14 +4,23 @@ import {
   utf8ByteLength,
 } from "@thezelijah/majik-sku";
 
+/** Shared resource limits for cloning, parsing and serializing subscription-owned data. */
 export const MAJIK_SUBSCRIPTION_DATA_LIMITS = Object.freeze({
+  /** Maximum number of visited values in one data graph. */
   nodes: 50_000,
+  /** Maximum nested object/array depth. */
   depth: 32,
+  /** Maximum own properties accepted on any record. */
   properties: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
+  /** Maximum elements accepted in any array. */
   arrayEntries: MAJIK_SKU_SECURITY_LIMITS.objectProperties,
+  /** Aggregate encoded JSON byte budget shared with MajikSKU. */
   aggregatePayloadBytes: MAJIK_SKU_SECURITY_LIMITS.aggregatePayloadBytes,
+  /** Maximum character count for a serialized MajikMoney minor-unit amount. */
   moneyAmountCharacters: 256,
+  /** Required ISO currency-code character count before Money parsing. */
   currencyCodeCharacters: 3,
+  /** Maximum explicit migration functions accepted in one chain. */
   migrations: 32,
 } as const);
 
