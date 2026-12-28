@@ -45,9 +45,17 @@ function snapshotFinancialInput(
   field: string,
   allowedKeys: readonly string[],
   requiredKeys: readonly string[] = [],
+  cloneValues = false,
 ): Record<string, unknown> {
+  const snapshot = readSubscriptionOwnDataProperties(
+    value,
+    field,
+    allowedKeys,
+    requiredKeys,
+  );
+  if (!cloneValues) return snapshot;
   return readSubscriptionOwnDataProperties(
-    cloneSubscriptionData(value, field),
+    cloneSubscriptionData(snapshot, field),
     field,
     allowedKeys,
     requiredKeys,
@@ -93,6 +101,7 @@ export function calculateSubscriptionProfitability(
       "currency", "complete", "recurringCostOfServiceTotal",
       "recurringVariableCostOfServiceTotal", "recurringOperatingExpenseTotal"
     ],
+    true,
   );
   if (typeof estimate.currency !== "string" || estimate.currency !== revenue.currency.code || typeof estimate.complete !== "boolean")
     throw new TypeError("Revenue and cost estimate currencies must match.");

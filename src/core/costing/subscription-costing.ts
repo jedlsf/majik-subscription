@@ -15,7 +15,10 @@ import type {
   SubscriptionSharedCostPoolInput,
 } from "../contracts/subscription-costing.js";
 import { toMonthlyRecurringRevenue } from "../pricing/subscription-pricing.js";
-import { cloneSubscriptionData } from "../utils/subscription-data.js";
+import {
+  cloneSubscriptionData,
+  readSubscriptionOwnDataProperties,
+} from "../utils/subscription-data.js";
 import {
   failSubscriptionValidation as fail,
   assertSubscriptionRecord,
@@ -359,12 +362,11 @@ export function normalizeSubscriptionCosting(
 function estimateInputSnapshot(
   value: SubscriptionCostEstimateInput,
 ): DataRecord {
-  const source = record(cloneSubscriptionData(value, "cost estimate input"), "cost estimate input", [
-    "subscribers",
-    "newSubscribers",
-    "quantities",
-    "sharedPools",
-  ]);
+  const source = readSubscriptionOwnDataProperties(
+    value,
+    "cost estimate input",
+    ["subscribers", "newSubscribers", "quantities", "sharedPools"],
+  );
   const prototype = Object.getPrototypeOf(source);
   if (prototype !== Object.prototype && prototype !== null)
     fail("cost estimate input", "must be a plain object.");
